@@ -1,0 +1,167 @@
+"""Declarative scanner catalog with metadata for config-driven selection.
+
+Replaces the hardcoded ``SCANNER_REGISTRY`` in ``runner.py`` with a richer
+:class:`ScannerSpec` dataclass that carries language/IaC affinity, install
+commands, and SARIF capability flags. The :func:`select_scanners` function
+picks scanners based on a :class:`~codeprobe.detect.ProjectProfile`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from codeprobe.detect import ProjectProfile
+
+
+@dataclass(frozen=True)
+class ScannerSpec:
+    """Metadata for a single scanner.
+
+    Attributes:
+        name: Short identifier (e.g. ``"ruff"``).
+        module: Full module path (e.g. ``"codeprobe.scanners.ruff"``).
+        languages: Languages this scanner applies to. Empty means all languages.
+        iac_types: IaC types this scanner applies to. Empty means no IaC affinity.
+        needs_src_dir: Whether the scanner accepts a ``src_dir`` parameter.
+        sarif_native: Whether the tool outputs SARIF natively.
+        install_cmd: How to install/invoke the tool (for availability checks).
+        category: Scanner category (lint, typecheck, sast, secrets, deps, complexity, dead-code, graph).
+    """
+
+    name: str
+    module: str
+    languages: frozenset[str]
+    iac_types: frozenset[str]
+    needs_src_dir: bool
+    sarif_native: bool
+    install_cmd: str
+    category: str
+
+
+# ---- Catalog ----------------------------------------------------------------
+
+SCANNER_CATALOG: dict[str, ScannerSpec] = {
+    # Python
+    "ruff": ScannerSpec(
+        "ruff", "codeprobe.scanners.ruff", frozenset({"python"}), frozenset(), True, True, "uvx ruff", "lint"
+    ),
+    "ty": ScannerSpec(
+        "ty", "codeprobe.scanners.ty", frozenset({"python"}), frozenset(), True, False, "uvx ty", "typecheck"
+    ),
+    "bandit": ScannerSpec(
+        "bandit", "codeprobe.scanners.bandit", frozenset({"python"}), frozenset(), True, True, "uv run bandit", "sast"
+    ),
+    "vulture": ScannerSpec(
+        "vulture",
+        "codeprobe.scanners.vulture",
+        frozenset({"python"}),
+        frozenset(),
+        True,
+        False,
+        "uvx vulture",
+        "dead-code",
+    ),
+    "radon": ScannerSpec(
+        "radon",
+        "codeprobe.scanners.radon",
+        frozenset({"python"}),
+        frozenset(),
+        True,
+        False,
+        "uvx radon",
+        "complexity",
+    ),
+    # Cross-language
+    "semgrep": ScannerSpec(
+        "semgrep", "codeprobe.scanners.semgrep", frozenset(), frozenset(), True, True, "semgrep", "sast"
+    ),
+    "betterleaks": ScannerSpec(
+        "betterleaks",
+        "codeprobe.scanners.betterleaks",
+        frozenset(),
+        frozenset(),
+        False,
+        True,
+        "betterleaks",
+        "secrets",
+    ),
+    "osv": ScannerSpec("osv", "codeprobe.scanners.osv", frozenset(), frozenset(), False, True, "osv-scanner", "deps"),
+    "gitnexus": ScannerSpec(
+        "gitnexus", "codeprobe.scanners.gitnexus", frozenset(), frozenset(), False, False, "gitnexus", "graph"
+    ),
+}
+
+
+# ---- Selection logic ---------------------------------------------------------
+
+
+def _validate_scanner_names(names: list[str]) -> None:
+    """Raise KeyError if any name is not in the catalog."""
+    unknown = set(names) - set(SCANNER_CATALOG)
+    if unknown:
+        msg = f"Unknown scanner(s): {sorted(unknown)}. Available: {sorted(SCANNER_CATALOG)}"
+        raise KeyError(msg)
+
+
+def _matches_profile(spec: ScannerSpec, profile_langs: set[str], profile_iac: set[str]) -> bool:
+    """Check whether a scanner spec matches the given profile languages/IaC types."""
+    # Cross-language scanners (empty languages) always match
+    if not spec.languages:
+        return True
+    # Language-specific scanners match if any profile language overlaps
+    if spec.languages & profile_langs:
+        return True
+    # IaC-specific scanners match if any profile IaC type overlaps
+    return bool(spec.iac_types and (spec.iac_types & profile_iac))
+
+
+def select_scanners(
+    profile: ProjectProfile,
+    *,
+    disabled: list[str] | None = None,
+    extra: list[str] | None = None,
+    explicit: list[str] | None = None,
+) -> list[ScannerSpec]:
+    """Select scanners based on project profile and config overrides.
+
+    If *explicit* is provided, return only those scanners (for ``--scanners``
+    CLI flag). Otherwise: match catalog entries against *profile* languages
+    and IaC types, subtract *disabled*, and add *extra*.
+
+    Args:
+        profile: Detected project profile.
+        disabled: Scanner names to exclude.
+        extra: Additional scanner names to include beyond auto-detection.
+        explicit: If provided, return exactly these scanners (overrides all other logic).
+
+    Returns:
+        List of matching :class:`ScannerSpec` instances, ordered by catalog insertion order.
+
+    Raises:
+        KeyError: If any name in *explicit* or *extra* is not in the catalog.
+    """
+    if explicit is not None:
+        _validate_scanner_names(explicit)
+        return [SCANNER_CATALOG[name] for name in explicit if name in SCANNER_CATALOG]
+
+    disabled_set = set(disabled) if disabled else set()
+    profile_langs = set(profile.languages)
+    profile_iac = set(profile.iac_types)
+
+    selected = [
+        spec
+        for name, spec in SCANNER_CATALOG.items()
+        if name not in disabled_set and _matches_profile(spec, profile_langs, profile_iac)
+    ]
+
+    # Add extras
+    if extra:
+        _validate_scanner_names(extra)
+        selected_names = {s.name for s in selected}
+        selected.extend(
+            SCANNER_CATALOG[name] for name in extra if name not in selected_names and name not in disabled_set
+        )
+
+    return selected

@@ -20,7 +20,9 @@ Environment Variables:
 from __future__ import annotations
 
 import functools
-from typing import Literal
+import tomllib
+from pathlib import Path  # noqa: TC003 -- used at runtime in load_project_config
+from typing import Any, Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -65,6 +67,27 @@ class Settings(BaseSettings):
         default="rich",
         description="Output format for CLI responses",
     )
+
+
+def load_project_config(repo_path: Path) -> dict[str, Any]:
+    """Load ``.codeprobe.toml`` project config from the repo root.
+
+    Returns the parsed TOML as a dict, or an empty dict if the file
+    does not exist or cannot be parsed.
+
+    Args:
+        repo_path: Path to the repository root.
+
+    Returns:
+        Parsed config dict (may be empty).
+    """
+    config_path = repo_path / ".codeprobe.toml"
+    if not config_path.exists():
+        return {}
+    try:
+        return tomllib.loads(config_path.read_text())
+    except (ValueError, OSError):
+        return {}
 
 
 @functools.lru_cache(maxsize=1)
