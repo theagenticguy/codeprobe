@@ -5,16 +5,16 @@ import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
-from code_context_agent.tools.discovery import rg_search
+from codeprobe.tools.discovery import rg_search
 
 # Patch validation to allow /repo in tests
 _REPO_VALIDATION_PATCHES = [
     patch(
-        "code_context_agent.tools.discovery.validate_repo_path",
+        "codeprobe.tools.discovery.validate_repo_path",
         return_value=Path("/repo"),
     ),
     patch(
-        "code_context_agent.tools.discovery.validate_search_pattern",
+        "codeprobe.tools.discovery.validate_search_pattern",
         side_effect=lambda p: p,
     ),
 ]

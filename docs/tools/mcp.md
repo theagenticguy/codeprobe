@@ -1,6 +1,6 @@
 # MCP Server
 
-The MCP server exposes code-context-agent's core differentiators via the [Model Context Protocol](https://modelcontextprotocol.io), enabling coding agents (Claude Code, Cursor, etc.) to use analysis capabilities directly.
+The MCP server exposes codeprobe's core differentiators via the [Model Context Protocol](https://modelcontextprotocol.io), enabling coding agents (Claude Code, Cursor, etc.) to use analysis capabilities directly.
 
 The server focuses on capabilities that complement GitNexus (structural code intelligence): multi-agent narrative analysis, git evolution data, static scan findings, risk-based review routing, and change verdicts for CI/CD integration.
 
@@ -9,7 +9,7 @@ The server focuses on capabilities that complement GitNexus (structural code int
 === "stdio (default)"
 
     ```bash
-    code-context-agent serve
+    codeprobe serve
     ```
 
     Used for local MCP clients like Claude Code and Claude Desktop.
@@ -17,7 +17,7 @@ The server focuses on capabilities that complement GitNexus (structural code int
 === "HTTP"
 
     ```bash
-    code-context-agent serve --transport http --host 0.0.0.0 --port 8000
+    codeprobe serve --transport http --host 0.0.0.0 --port 8000
     ```
 
     Used for networked access by remote MCP clients.
@@ -25,7 +25,7 @@ The server focuses on capabilities that complement GitNexus (structural code int
 === "SSE (legacy)"
 
     ```bash
-    code-context-agent serve --transport sse --port 8000
+    codeprobe serve --transport sse --port 8000
     ```
 
     Legacy transport for older MCP clients.
@@ -36,7 +36,7 @@ The server focuses on capabilities that complement GitNexus (structural code int
 
 Kicks off a full codebase analysis. Returns immediately with a `job_id` for polling.
 
-The analysis runs in the background (5--20 minutes) and produces the standard `.code-context/` artifact set (CONTEXT.md, BUNDLE.{area}.md, signatures, heuristic summary).
+The analysis runs in the background (5--20 minutes) and produces the standard `.codeprobe/` artifact set (CONTEXT.md, BUNDLE.{area}.md, signatures, heuristic summary).
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -56,7 +56,7 @@ Status values: `starting`, `running`, `completed`, `stopped`, `error`.
 
 ### `list_repos`
 
-Lists all repositories registered in the code-context-agent multi-repo registry (`~/.code-context/registry.json`). Returns alias, path, analysis timestamp, and artifact count for each repo. Use to discover which codebases are available for querying.
+Lists all repositories registered in the codeprobe multi-repo registry (`~/.codeprobe/registry.json`). Returns alias, path, analysis timestamp, and artifact count for each repo. Use to discover which codebases are available for querying.
 
 ### `git_evolution`
 
@@ -64,10 +64,10 @@ Queries git evolution data that GitNexus does not track: commit-level churn patt
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `repo_path` | `str` | required | Absolute path to repo with `.code-context/` |
+| `repo_path` | `str` | required | Absolute path to repo with `.codeprobe/` |
 | `analysis` | `str` | `"summary"` | One of: `hotspots`, `coupling`, `contributors`, `summary` |
 
-Prerequisite: `.code-context/` must exist from a prior index or analysis run.
+Prerequisite: `.codeprobe/` must exist from a prior index or analysis run.
 
 ### `static_scan_findings`
 
@@ -75,7 +75,7 @@ Reads static analysis findings from the deterministic index (semgrep, type check
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `repo_path` | `str` | required | Absolute path to repo with `.code-context/` |
+| `repo_path` | `str` | required | Absolute path to repo with `.codeprobe/` |
 | `scanner` | `str` | `"all"` | One of: `all`, `semgrep`, `typecheck`, `lint`, `complexity`, `dead_code` |
 
 ### `heuristic_summary`
@@ -84,7 +84,7 @@ Reads the compact heuristic summary produced by the deterministic indexer. Conta
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `repo_path` | `str` | Absolute path to repo with `.code-context/` |
+| `repo_path` | `str` | Absolute path to repo with `.codeprobe/` |
 
 ### `review_classification`
 
@@ -92,7 +92,7 @@ Gets the risk-based review classification for a codebase. Routes PRs to the appr
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `repo_path` | `str` | Absolute path to repo with `.code-context/analysis_result.json` |
+| `repo_path` | `str` | Absolute path to repo with `.codeprobe/analysis_result.json` |
 
 ### `change_verdict`
 
@@ -100,7 +100,7 @@ Computes a change verdict for a PR/diff -- the primary CI/CD integration point. 
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `repo_path` | `str` | required | Absolute path to repo with `.code-context/` |
+| `repo_path` | `str` | required | Absolute path to repo with `.codeprobe/` |
 | `base_ref` | `str` | `"main"` | Base git ref for the diff |
 | `head_ref` | `str` | `"HEAD"` | Head git ref for the diff |
 
@@ -112,7 +112,7 @@ Checks if code changes are consistent with established architectural patterns. D
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `repo_path` | `str` | required | Absolute path to repo with `.code-context/` |
+| `repo_path` | `str` | required | Absolute path to repo with `.codeprobe/` |
 | `base_ref` | `str` | `"main"` | Base git ref for the diff |
 | `head_ref` | `str` | `"HEAD"` | Head git ref for the diff |
 
@@ -122,7 +122,7 @@ Gets temporal risk trends showing how codebase risk is evolving over time. Requi
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `repo_path` | `str` | Absolute path to repo with `.code-context/history/` |
+| `repo_path` | `str` | Absolute path to repo with `.codeprobe/history/` |
 
 ### `cross_repo_impact`
 
@@ -163,8 +163,8 @@ The server provides read-only access to analysis artifacts via URI templates:
     ```json
     {
       "mcpServers": {
-        "code-context-agent": {
-          "command": "code-context-agent",
+        "codeprobe": {
+          "command": "codeprobe",
           "args": ["serve"]
         }
       }
@@ -178,8 +178,8 @@ The server provides read-only access to analysis artifacts via URI templates:
     ```json
     {
       "mcpServers": {
-        "code-context-agent": {
-          "command": "code-context-agent",
+        "codeprobe": {
+          "command": "codeprobe",
           "args": ["serve"],
           "transport": "stdio"
         }
@@ -189,7 +189,7 @@ The server provides read-only access to analysis artifacts via URI templates:
 
 ## Multi-Repo Registry
 
-Completed analyses are automatically registered in `~/.code-context/registry.json`. The `list_repos` tool exposes this registry so MCP clients can discover and switch between analyzed codebases without knowing file paths. See [Multi-Repo Registry](registry.md) for details.
+Completed analyses are automatically registered in `~/.codeprobe/registry.json`. The `list_repos` tool exposes this registry so MCP clients can discover and switch between analyzed codebases without knowing file paths. See [Multi-Repo Registry](registry.md) for details.
 
 ## Typical Workflow
 

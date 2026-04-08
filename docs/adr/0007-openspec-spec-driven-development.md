@@ -6,7 +6,7 @@
 
 ## Context
 
-As code-context-agent matured past v7.0, the pace of changes accelerated with AI-assisted development. Multiple features, refactors, and integrations could be in flight simultaneously. Without a structured workflow for proposing and tracking changes, the project faced:
+As codeprobe matured past v7.0, the pace of changes accelerated with AI-assisted development. Multiple features, refactors, and integrations could be in flight simultaneously. Without a structured workflow for proposing and tracking changes, the project faced:
 
 - Ad-hoc feature proposals scattered across commits, Slack threads, and mental notes
 - No systematic design review before implementation

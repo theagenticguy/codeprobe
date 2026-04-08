@@ -173,7 +173,7 @@ def run_license_check() -> list[dict]:
             "--fail-on=GPL;AGPL;SSPL;EUPL;CPAL;OSL;RPL",
             "--partial-match",
             "--ignore-packages",
-            "code-context-agent",
+            "codeprobe",
             "--ignore-packages",
             "docutils",
             "--format=json",

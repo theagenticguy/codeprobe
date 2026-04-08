@@ -19,7 +19,7 @@ uv run pytest -k "test_settings"
 uv run pytest -n auto
 
 # With coverage
-uv run pytest --cov=src/code_context_agent
+uv run pytest --cov=src/codeprobe
 ```
 
 ## Test Structure

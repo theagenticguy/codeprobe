@@ -63,8 +63,8 @@ Reads a specific file with line range bounds. Used sparingly -- only for files t
 
 ### `write_file`
 
-Writes content to a file within the `.code-context/` output directory. Used by the agent to persist `CONTEXT.md`, `FILE_INDEX.md`, and other analysis artifacts.
+Writes content to a file within the `.codeprobe/` output directory. Used by the agent to persist `CONTEXT.md`, `FILE_INDEX.md`, and other analysis artifacts.
 
-- Path must be within a `.code-context/` directory (security enforced)
+- Path must be within a `.codeprobe/` directory (security enforced)
 - Creates parent directories automatically
 - Returns the written path and byte count

@@ -3,8 +3,8 @@
 ## Setup
 
 ```bash
-git clone https://github.com/theagenticguy/code-context-agent.git
-cd code-context-agent
+git clone https://github.com/theagenticguy/codeprobe.git
+cd codeprobe
 uv sync --all-groups
 ```
 
@@ -13,7 +13,7 @@ uv sync --all-groups
 | Task | Command |
 |------|---------|
 | Install dependencies | `uv sync --all-groups` |
-| Run CLI | `uv run code-context-agent` |
+| Run CLI | `uv run codeprobe` |
 | Lint | `uvx ruff check src/` |
 | Format | `uvx ruff format src/` |
 | Type check | `uvx ty check src/` |
@@ -68,7 +68,7 @@ This project uses [Commitizen](https://commitizen-tools.github.io/commitizen/) w
 Commitizen updates version in two locations:
 
 1. `pyproject.toml` -> `project.version`
-2. `src/code_context_agent/__init__.py` -> `__version__`
+2. `src/codeprobe/__init__.py` -> `__version__`
 
 ## Pre-commit Checks
 

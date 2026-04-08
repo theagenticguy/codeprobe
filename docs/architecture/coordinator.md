@@ -56,7 +56,7 @@ sequenceDiagram
 
     Coord-->>Runner: AnalysisResult (structured output)
     Runner->>FS: Write analysis_result.json
-    Runner-->>CLI: .code-context/ output files
+    Runner-->>CLI: .codeprobe/ output files
 ```
 
 ---
@@ -85,10 +85,10 @@ flowchart TD
     Hooks --> Coord
 
     Coord -->|dispatch_team| Teams[Parallel Swarm Teams]
-    Teams -->|findings.md| TeamDir[.code-context/tmp/teams/]
+    Teams -->|findings.md| TeamDir[.codeprobe/tmp/teams/]
     Coord -->|read_team_findings| TeamDir
-    Coord -->|write_bundle| Bundles[.code-context/bundles/<br/>BUNDLE.area.md]
-    Coord -->|write_bundle is_context| Context[.code-context/CONTEXT.md]
+    Coord -->|write_bundle| Bundles[.codeprobe/bundles/<br/>BUNDLE.area.md]
+    Coord -->|write_bundle is_context| Context[.codeprobe/CONTEXT.md]
 
     Coord --> Result[AnalysisResult<br/>structured output]
 
@@ -107,7 +107,7 @@ flowchart TD
 ## Coordinator agent
 
 The coordinator is a standard `strands.Agent` -- not a Swarm node. It is created
-by `create_coordinator_agent()` in `src/code_context_agent/agent/coordinator.py`.
+by `create_coordinator_agent()` in `src/codeprobe/agent/coordinator.py`.
 
 ### Model configuration
 
@@ -123,11 +123,11 @@ by `create_coordinator_agent()` in `src/code_context_agent/agent/coordinator.py`
 
 ### System prompt composition
 
-The system prompt is rendered from `src/code_context_agent/templates/coordinator.md.j2`
+The system prompt is rendered from `src/codeprobe/templates/coordinator.md.j2`
 using Jinja2. The template receives:
 
 - `repo_path` -- absolute path to the repository
-- `output_dir` -- absolute path to the `.code-context` output directory
+- `output_dir` -- absolute path to the `.codeprobe` output directory
 - `heuristic` -- the full heuristic summary dict (with dot-notation access via `_DictProxy`)
 - `focus` -- optional focus area string
 
@@ -145,7 +145,7 @@ The coordinator uses `SummarizingConversationManager` with:
 
 ### Structured output
 
-The coordinator produces `AnalysisResult` (defined in `src/code_context_agent/models/output.py`)
+The coordinator produces `AnalysisResult` (defined in `src/codeprobe/models/output.py`)
 as its structured output model. The runner persists this to `analysis_result.json`.
 
 ---
@@ -153,7 +153,7 @@ as its structured output model. The runner persists this to `analysis_result.jso
 ## Coordinator tools
 
 The coordinator has access to 6 exclusive tools (defined in
-`src/code_context_agent/tools/coordinator_tools.py`) plus all analysis tools.
+`src/codeprobe/tools/coordinator_tools.py`) plus all analysis tools.
 
 | Tool | Purpose | Key parameters |
 |------|---------|----------------|
@@ -275,7 +275,7 @@ in-memory message passing.
 ### Directory structure
 
 ```
-.code-context/
+.codeprobe/
   tmp/
     teams/
       team-structure/
@@ -363,8 +363,8 @@ timeouts and execution bounds based on the analysis mode in
 | Reasoning effort | `high` | `max` |
 | FailFastHook | Disabled | Enabled |
 
-All timeout values come from `Settings` in `src/code_context_agent/config.py`
-and are configurable via environment variables with the `CODE_CONTEXT_` prefix.
+All timeout values come from `Settings` in `src/codeprobe/config.py`
+and are configurable via environment variables with the `CODEPROBE_` prefix.
 See [Configuration](../getting-started/configuration.md) for the full list.
 
 The coordinator can also override per-team timeouts by passing explicit
@@ -408,7 +408,7 @@ is below 3.5.
 ## Hook system integration
 
 The coordinator uses the same hook system as all strands agents. Hooks are
-created by `create_all_hooks()` in `src/code_context_agent/agent/hooks.py`
+created by `create_all_hooks()` in `src/codeprobe/agent/hooks.py`
 and registered on the coordinator agent instance.
 
 Active hooks for the coordinator:

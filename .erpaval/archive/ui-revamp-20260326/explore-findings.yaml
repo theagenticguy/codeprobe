@@ -3,7 +3,7 @@ phase: explore
 status: completed
 
 project:
-  name: code-context-agent
+  name: codeprobe
   version: 8.0.1
   python: ">=3.13"
   build: uv + mise.toml
@@ -16,7 +16,7 @@ existing_ui:
   note: "User wants PURE HTML/CSS/JS replacement — NOT modifying React UI"
 
 output_artifacts:
-  directory: .code-context/
+  directory: .codeprobe/
   files:
     code_graph.json:
       format: NetworkX node_link_data

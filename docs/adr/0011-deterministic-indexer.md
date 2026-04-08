@@ -6,7 +6,7 @@
 
 ## Context
 
-The primary analysis mode (`code-context-agent analyze`) runs a full AI agent loop: the LLM decides which tools to call, explores the codebase interactively, and produces a narrative analysis with risk assessments and business logic summaries. This takes 5-20 minutes and consumes LLM tokens proportional to codebase size.
+The primary analysis mode (`codeprobe analyze`) runs a full AI agent loop: the LLM decides which tools to call, explores the codebase interactively, and produces a narrative analysis with risk assessments and business logic summaries. This takes 5-20 minutes and consumes LLM tokens proportional to codebase size.
 
 Many use cases only need the structural code graph (modules, classes, functions, their relationships) without the narrative layer. Examples:
 
@@ -23,7 +23,7 @@ Alternatives considered:
 
 ## Decision
 
-Add a new `code-context-agent index` command that builds the code graph deterministically using only static analysis tools — no LLM involved.
+Add a new `codeprobe index` command that builds the code graph deterministically using only static analysis tools — no LLM involved.
 
 Key design choices:
 

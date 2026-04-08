@@ -1,6 +1,6 @@
 # FAQ
 
-Frequently asked questions about code-context-agent.
+Frequently asked questions about codeprobe.
 
 ---
 
@@ -17,7 +17,7 @@ Token consumption depends on the analysis mode and codebase size:
 The `index` command makes zero LLM calls -- it builds the index entirely with deterministic tools (GitNexus, git history, repomix, semgrep, radon, vulture, knip, ruff, ty). Cost depends on your Amazon Bedrock pricing tier (on-demand vs. provisioned throughput).
 
 !!! tip
-    Run `code-context-agent index .` first (free). The `analyze` command loads the pre-built graph automatically, reducing the token budget spent on structural discovery.
+    Run `codeprobe index .` first (free). The `analyze` command loads the pre-built graph automatically, reducing the token budget spent on structural discovery.
 
 ---
 
@@ -29,7 +29,7 @@ Yes. The agent operates under strict security constraints:
 - **Shell allowlist** -- the `shell` tool enforces a read-only program allowlist. Destructive commands (`rm`, `mv`, `curl`, `wget`, etc.) and shell operators (`|`, `;`, `&&`, `>`, etc.) are blocked.
 - **Input validation** -- all tool inputs are validated for path traversal (`..`) and injection attacks.
 - **No external data exfiltration** -- data is sent only to Amazon Bedrock for LLM inference. Nothing is sent to third-party services (context7 runs locally via `npx`).
-- **Scoped output** -- all output files are written exclusively to `.code-context/` (or your custom `--output-dir`).
+- **Scoped output** -- all output files are written exclusively to `.codeprobe/` (or your custom `--output-dir`).
 
 See the [Security](security/overview.md) page for full details on shell hardening, input validation, and CI security scanning.
 
@@ -48,14 +48,14 @@ Opus 4.6 is selected as the default for several reasons:
 
 ### Can I use a different model?
 
-Yes. Set the `CODE_CONTEXT_MODEL_ID` environment variable to any Bedrock model ID:
+Yes. Set the `CODEPROBE_MODEL_ID` environment variable to any Bedrock model ID:
 
 ```bash
-export CODE_CONTEXT_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+export CODEPROBE_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
 ```
 
 !!! warning
-    Models without adaptive thinking support require `CODE_CONTEXT_TEMPERATURE` to be set below 1.0 (temperature 1.0 is required specifically for thinking-enabled models). The system prompts and tool descriptions are optimized for Opus-class models -- results may vary with smaller models.
+    Models without adaptive thinking support require `CODEPROBE_TEMPERATURE` to be set below 1.0 (temperature 1.0 is required specifically for thinking-enabled models). The system prompts and tool descriptions are optimized for Opus-class models -- results may vary with smaller models.
 
 ---
 
@@ -65,13 +65,13 @@ Yes, but large monorepos (more than 10,000 files) benefit from these strategies:
 
 1. **Scope with `--focus`** to analyze a specific area:
     ```bash
-    code-context-agent analyze . --focus "payments service"
+    codeprobe analyze . --focus "payments service"
     ```
 
 2. **Pre-index** to separate the (free) index-building step from the (token-consuming) analysis step:
     ```bash
-    code-context-agent index .
-    code-context-agent analyze .
+    codeprobe index .
+    codeprobe analyze .
     ```
 
 ---
@@ -97,7 +97,7 @@ The analysis is **language-agnostic** at the core level. Ripgrep, git history, r
 
 ### What is the MCP server for?
 
-The MCP (Model Context Protocol) server exposes code-context-agent's unique capabilities to AI coding assistants like Claude Code, Claude Desktop, and Cursor.
+The MCP (Model Context Protocol) server exposes codeprobe's unique capabilities to AI coding assistants like Claude Code, Claude Desktop, and Cursor.
 
 Through the MCP server, an AI assistant can:
 
@@ -114,10 +114,10 @@ Start the server:
 
 ```bash
 # stdio transport (for Claude Code / Claude Desktop)
-code-context-agent serve
+codeprobe serve
 
 # HTTP transport (for networked clients)
-code-context-agent serve --transport http --port 8000
+codeprobe serve --transport http --port 8000
 ```
 
 See the [MCP Server](tools/mcp.md) documentation for full setup and tool reference.
@@ -138,15 +138,15 @@ See the [MCP Server](tools/mcp.md) documentation for full setup and tool referen
 **Best practice**: Run `index` first, then `analyze`. The analysis coordinator reads the pre-built `heuristic_summary.json` and uses GitNexus's knowledge graph, which saves significant time and tokens on structural discovery.
 
 ```bash
-code-context-agent index /path/to/repo
-code-context-agent analyze /path/to/repo
+codeprobe index /path/to/repo
+codeprobe analyze /path/to/repo
 ```
 
 ---
 
 ### What output files should I use?
 
-After running `analyze`, the `.code-context/` directory contains:
+After running `analyze`, the `.codeprobe/` directory contains:
 
 | File | Best for |
 |------|----------|
@@ -165,7 +165,7 @@ The `--since` flag is accepted by the CLI but incremental mode is **not yet impl
 
 ```bash
 # Accepted but not yet functional in V10
-code-context-agent analyze . --since HEAD~5
+codeprobe analyze . --since HEAD~5
 ```
 
 !!! warning
@@ -178,9 +178,9 @@ code-context-agent analyze . --since HEAD~5
 Use `--focus` to direct the analysis toward a specific subsystem or concern:
 
 ```bash
-code-context-agent analyze . --focus "authentication and authorization"
-code-context-agent analyze . --focus "database layer"
-code-context-agent analyze . --focus "API endpoints"
+codeprobe analyze . --focus "authentication and authorization"
+codeprobe analyze . --focus "database layer"
+codeprobe analyze . --focus "API endpoints"
 ```
 
 The focus string is passed to the LLM agents, which prioritize exploring files, symbols, and patterns related to that area. The deterministic index and git history analysis are still performed on the full repository, but the narrative output concentrates on the focused area.
@@ -188,18 +188,18 @@ The focus string is passed to the LLM agents, which prioritize exploring files, 
 `--focus` can be combined with `--full` for exhaustive analysis scoped to a specific area:
 
 ```bash
-code-context-agent analyze . --full --focus "payments"
+codeprobe analyze . --full --focus "payments"
 ```
 
 ---
 
 ### What is `--bundles-only`?
 
-The `--bundles-only` flag skips indexing and team dispatch, and regenerates bundles from existing team findings already present in `.code-context/`. This is useful when you want to re-run bundle generation with a different focus or after manually editing team findings, without re-running the full analysis pipeline.
+The `--bundles-only` flag skips indexing and team dispatch, and regenerates bundles from existing team findings already present in `.codeprobe/`. This is useful when you want to re-run bundle generation with a different focus or after manually editing team findings, without re-running the full analysis pipeline.
 
 ```bash
 # Re-generate bundles from existing team findings
-code-context-agent analyze . --bundles-only
+codeprobe analyze . --bundles-only
 ```
 
 !!! tip

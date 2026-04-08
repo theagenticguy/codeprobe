@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from code_context_agent.tools.git import (
+from codeprobe.tools.git import (
     git_blame_summary,
     git_contributors,
     git_diff_file,

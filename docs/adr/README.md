@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-This directory contains Architecture Decision Records (ADRs) for code-context-agent.
+This directory contains Architecture Decision Records (ADRs) for codeprobe.
 
 ADRs document significant architectural decisions made during development, including the context that motivated the decision, the decision itself, and its consequences.
 

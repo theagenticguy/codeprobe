@@ -2,7 +2,7 @@
 
 import pytest
 
-from code_context_agent.tools.shell_tool import _validate_command, shell
+from codeprobe.tools.shell_tool import _validate_command, shell
 
 
 class TestValidateCommand:

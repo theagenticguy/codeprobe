@@ -2,7 +2,7 @@
 
 This script is run by mkdocs-gen-files during the documentation build.
 It auto-generates markdown files for each Python module in the
-code_context_agent package.
+codeprobe package.
 """
 
 from pathlib import Path
@@ -12,8 +12,8 @@ import mkdocs_gen_files
 nav = mkdocs_gen_files.Nav()
 
 root = Path(__file__).parent.parent
-src = root / "src" / "code_context_agent"
-module = "code_context_agent"
+src = root / "src" / "codeprobe"
+module = "codeprobe"
 
 for path in sorted(src.rglob("*.py")):
     module_path = path.relative_to(src).with_suffix("")

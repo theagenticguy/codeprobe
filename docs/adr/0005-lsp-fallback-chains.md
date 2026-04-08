@@ -20,7 +20,7 @@ A single LSP server per language is insufficient because:
 
 ## Decision
 
-Implement ordered fallback chains per language, configured in `Settings.lsp_servers` (`src/code_context_agent/config.py`):
+Implement ordered fallback chains per language, configured in `Settings.lsp_servers` (`src/codeprobe/config.py`):
 
 ```python
 lsp_servers: dict[str, list[str]] = {
@@ -36,7 +36,7 @@ Fallback operates at two levels:
 
 1. **Startup fallback** (in `LspSessionManager.get_or_create`): If the primary server fails to start (binary not found, timeout, crash), try the next server in the chain.
 
-2. **Result-level fallback** (in `_try_fallback_session` at `src/code_context_agent/tools/lsp/tools.py`): If the primary server starts successfully but returns empty results for `document_symbols`, try the next server. The fallback session is cached under a `{kind}-fallback:{workspace}` key so subsequent calls reuse it.
+2. **Result-level fallback** (in `_try_fallback_session` at `src/codeprobe/tools/lsp/tools.py`): If the primary server starts successfully but returns empty results for `document_symbols`, try the next server. The fallback session is cached under a `{kind}-fallback:{workspace}` key so subsequent calls reuse it.
 
 The `lsp_start` tool normalizes server kinds with an alias map (`"typescript" -> "ts"`, `"python" -> "py"`) and returns a session ID in `kind:workspace` format for all subsequent LSP operations.
 
@@ -47,7 +47,7 @@ The `lsp_start` tool normalizes server kinds with an alias map (`"typescript" ->
 - Better coverage: ty handles most Python files quickly; pyright catches the rest
 - Graceful degradation: if a server binary is missing, analysis continues with the next option rather than failing
 - Result-level fallback is transparent to the agent; the tool response includes `fallback_used: true` and the actual `server` name used
-- Configurable via `CODE_CONTEXT_LSP_SERVERS` environment variable (JSON dict)
+- Configurable via `CODEPROBE_LSP_SERVERS` environment variable (JSON dict)
 
 **Negative:**
 

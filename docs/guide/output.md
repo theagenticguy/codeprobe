@@ -1,11 +1,11 @@
 # Understanding Output
 
-After running `code-context-agent index` or `code-context-agent analyze`, all artifacts are written to the `.code-context/` directory inside your repository root (configurable via `--output-dir`).
+After running `codeprobe index` or `codeprobe analyze`, all artifacts are written to the `.codeprobe/` directory inside your repository root (configurable via `--output-dir`).
 
 ## Directory Structure
 
 ```
-.code-context/
+.codeprobe/
 ├── CONTEXT.md                     # Executive summary with cross-cutting narrative
 ├── CONTEXT.signatures.md          # Compressed source signatures via repomix
 ├── CONTEXT.orientation.md         # Token-aware codebase overview via repomix
@@ -124,7 +124,7 @@ The structured output of the full analysis, serialized from the `AnalysisResult`
 
 ## Indexer Output Files
 
-These files are produced by the deterministic indexer (`code-context-agent index`) without any LLM calls. They serve as input to the coordinator agent and the verdict engine.
+These files are produced by the deterministic indexer (`codeprobe index`) without any LLM calls. They serve as input to the coordinator agent and the verdict engine.
 
 ### heuristic_summary.json
 

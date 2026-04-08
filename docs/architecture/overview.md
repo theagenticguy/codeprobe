@@ -34,7 +34,7 @@ flowchart TD
     VRD --> VRDP[Verdict Engine<br/>deterministic, <60s<br/>no LLM calls]
 
     SRV --> MCP[FastMCP v3 Server<br/>MCP protocol]
-    MCP --> REG[Multi-Repo Registry<br/>~/.code-context/registry.json]
+    MCP --> REG[Multi-Repo Registry<br/>~/.codeprobe/registry.json]
     MCP --> CLIENT[Claude Code / Cursor<br/>MCP clients]
 
     subgraph tools [Shared Tool Categories]
@@ -51,9 +51,9 @@ flowchart TD
 ## Component Layout
 
 ```
-src/code_context_agent/
+src/codeprobe/
 ├── cli.py              # CLI entry point (cyclopts): analyze, index, verdict, ci-init, serve, check
-├── config.py           # Configuration (pydantic-settings), CODE_CONTEXT_ prefix
+├── config.py           # Configuration (pydantic-settings), CODEPROBE_ prefix
 ├── indexer.py          # Deterministic indexer (16-step LLM-free pipeline)
 ├── verdict.py          # Change verdict engine (deterministic, <60s, no LLM)
 ├── temporal.py         # Temporal snapshot utilities
@@ -87,7 +87,7 @@ src/code_context_agent/
 │   └── output.py       # AnalysisResult, Bundle, BusinessLogicItem, etc.
 ├── mcp/                # FastMCP v3 server
 │   ├── server.py       # MCP tools, resources, and server definition
-│   └── registry.py     # Multi-repo registry (~/.code-context/registry.json)
+│   └── registry.py     # Multi-repo registry (~/.codeprobe/registry.json)
 ├── consumer/           # Event display (Rich TUI)
 │   ├── base.py         # EventConsumer ABC
 │   ├── phases.py       # 5-phase AnalysisPhase enum, tool-to-phase mapping
@@ -166,7 +166,7 @@ Key characteristics:
 - **Coordinator is a regular Agent** (not a Swarm node) created by `coordinator.py`
 - **Teams are Swarm instances** dispatched via `strands_tools.swarm` inside `dispatch_team`
 - **Team sizing is heuristic-driven** -- the coordinator reads `heuristic_summary.json` and scales team count based on file count, community count, and health signals
-- **Teams write to disk** at `.code-context/tmp/teams/{team_id}/findings.md` + `metadata.json`
+- **Teams write to disk** at `.codeprobe/tmp/teams/{team_id}/findings.md` + `metadata.json`
 - **Narrative quality loop** -- `score_narrative` evaluates bundles on 5 dimensions; `enrich_bundle` triggers rewrites for weak bundles
 
 ### Prompt Architecture: Jinja2 Templates
@@ -181,7 +181,7 @@ The template receives a `heuristic` namespace object with dot-notation access to
 
 ### Deterministic Indexer (16 Steps)
 
-The `indexer.py` module provides `code-context-agent index` -- a fast, LLM-free pipeline that produces artifacts for the coordinator:
+The `indexer.py` module provides `codeprobe index` -- a fast, LLM-free pipeline that produces artifacts for the coordinator:
 
 | Step | What |
 |------|------|
@@ -265,15 +265,15 @@ Commodity tools (ripgrep, git, shell) are intentionally not exposed -- they are 
 
 ### Multi-Repo Registry
 
-The `mcp/registry.py` module maintains a central registry at `~/.code-context/registry.json`. Completed analyses are auto-registered so MCP clients can discover available repos via `list_repos`. Graphs are cached in memory with a 5-minute TTL.
+The `mcp/registry.py` module maintains a central registry at `~/.codeprobe/registry.json`. Completed analyses are auto-registered so MCP clients can discover available repos via `list_repos`. Graphs are cached in memory with a 5-minute TTL.
 
 ### Change Verdict
 
-The `verdict.py` module provides `code-context-agent verdict` -- a deterministic, sub-60-second engine that computes change verdicts for PRs/diffs against pre-computed analysis artifacts. Designed for CI/CD integration with structured exit codes.
+The `verdict.py` module provides `codeprobe verdict` -- a deterministic, sub-60-second engine that computes change verdicts for PRs/diffs against pre-computed analysis artifacts. Designed for CI/CD integration with structured exit codes.
 
 ### CI/CD Workflow Generation
 
-The `ci/` package provides `code-context-agent ci-init` which generates workflow templates for GitHub Actions and/or GitLab CI with three cadences:
+The `ci/` package provides `codeprobe ci-init` which generates workflow templates for GitHub Actions and/or GitLab CI with three cadences:
 
 - **Nightly**: Full analysis (risk profiles, patterns, temporal snapshots)
 - **On-merge**: Incremental index (keeps structural graph current)
@@ -303,7 +303,7 @@ CLI (--full/--focus/--quick) → _derive_mode() → run_analysis(mode=)
 
 ### context7 MCP Integration
 
-The analysis agent loads [context7](https://context7.com) documentation tools via `strands.tools.mcp.MCPClient`, enabling library documentation lookup during analysis. Controlled by `CODE_CONTEXT_CONTEXT7_ENABLED` (default: true) and requires `npx`.
+The analysis agent loads [context7](https://context7.com) documentation tools via `strands.tools.mcp.MCPClient`, enabling library documentation lookup during analysis. Controlled by `CODEPROBE_CONTEXT7_ENABLED` (default: true) and requires `npx`.
 
 ---
 

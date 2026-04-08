@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from code_context_agent.indexer import _detect_languages, _get_file_manifest, _get_gitnexus_stats, build_index
+from codeprobe.indexer import _detect_languages, _get_file_manifest, _get_gitnexus_stats, build_index
 
 
 @pytest.fixture

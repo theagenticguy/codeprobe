@@ -27,16 +27,16 @@ Alternatives considered:
 
 ## Decision
 
-Use `nx.MultiDiGraph` from NetworkX, wrapped in a `CodeGraph` class at `src/code_context_agent/tools/graph/model.py`.
+Use `nx.MultiDiGraph` from NetworkX, wrapped in a `CodeGraph` class at `src/codeprobe/tools/graph/model.py`.
 
 Key design elements:
 
 - **Typed nodes** (`CodeNode` with `NodeType` enum: FILE, CLASS, FUNCTION, METHOD, VARIABLE, MODULE, PATTERN_MATCH) stored as Pydantic `FrozenModel` instances
 - **Typed edges** (`CodeEdge` with `EdgeType` enum) using the edge type as the MultiDiGraph key, allowing multiple relationship types per node pair
 - **Filtered views** via `CodeGraph.get_view(edge_types)` that produce a simple `nx.DiGraph` suitable for algorithms that do not support multigraphs
-- **Analysis algorithms** in `CodeAnalyzer` (`src/code_context_agent/tools/graph/analysis.py`): PageRank, betweenness centrality, TrustRank (personalized PageRank from entry points), Leiden/Louvain community detection, triangle detection, coupling measurement, dependency chain traversal
-- **Progressive exploration** via `ProgressiveExplorer` (`src/code_context_agent/tools/graph/disclosure.py`) for interactive drill-down
-- **Serialization** via `nx.node_link_data()` / `nx.node_link_graph()` to JSON, persisted as `.code-context/code_graph.json`
+- **Analysis algorithms** in `CodeAnalyzer` (`src/codeprobe/tools/graph/analysis.py`): PageRank, betweenness centrality, TrustRank (personalized PageRank from entry points), Leiden/Louvain community detection, triangle detection, coupling measurement, dependency chain traversal
+- **Progressive exploration** via `ProgressiveExplorer` (`src/codeprobe/tools/graph/disclosure.py`) for interactive drill-down
+- **Serialization** via `nx.node_link_data()` / `nx.node_link_graph()` to JSON, persisted as `.codeprobe/code_graph.json`
 
 Graph ingestion happens through 7 dedicated ingest tools (`code_graph_ingest_lsp`, `_astgrep`, `_rg`, `_inheritance`, `_tests`, `_git`, `_clones`) that each add typed edges from their respective signal sources.
 

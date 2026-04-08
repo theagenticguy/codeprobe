@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from code_context_agent.config import DEFAULT_OUTPUT_DIR
-from code_context_agent.mcp.registry import Registry
+from codeprobe.config import DEFAULT_OUTPUT_DIR
+from codeprobe.mcp.registry import Registry
 
 
 @pytest.fixture

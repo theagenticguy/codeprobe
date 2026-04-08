@@ -1,12 +1,12 @@
-# code-context-agent
+# codeprobe
 
-AI-powered CLI tool that analyzes codebases and produces structured context
-documentation for AI coding assistants.
+CLI tool that runs static analysis on codebases and produces SARIF v2.1.0
+output for CI/CD pipelines and AI coding assistants.
 
 ## Architecture
 
-Two-stage pipeline: deterministic index (16 steps, ~30-90s) → Coordinator Agent dispatches parallel Swarm teams → structured output with narrative bundles.
-Hook-driven display (Rich TUI or JSON logs). No AG-UI dependency.
+Three commands: deterministic index, multi-scanner scan (SARIF output), and CI/CD template generation.
+No AI agents, no MCP server, no runtime LLM calls.
 
 ```
 CLI (cyclopts) → index (deterministic, ~30-90s)
@@ -14,132 +14,67 @@ CLI (cyclopts) → index (deterministic, ~30-90s)
                     ├── git hotspot + co-change analysis
                     ├── repomix signatures + orientation
                     ├── static scanners (semgrep, typecheck, lint, complexity, dead code)
-                    └── heuristic_summary.json (compact metrics for coordinator)
+                    └── heuristic_summary.json (compact metrics)
 
-              → analyze (Coordinator, ~5-15 min)
-                    ├── read_heuristic_summary → plan teams
-                    ├── dispatch_team("team-structure", ...) ┐
-                    ├── dispatch_team("team-history", ...)    ├ parallel Swarm teams
-                    ├── dispatch_team("team-reader", ...)     ┘
-                    ├── read_team_findings → cross-reference
-                    ├── write_bundle → CONTEXT.md + BUNDLE.{area}.md
-                    ├── HookProvider-driven display (TUI or JSON logs)
-                    └── AnalysisResult (structured output with bundles)
+              → scan (all scanners, SARIF v2.1.0 output)
+                    ├── ruff (lint + style)
+                    ├── ty (type checking)
+                    ├── semgrep (SAST patterns)
+                    ├── bandit (Python security)
+                    ├── betterleaks (secret detection)
+                    ├── osv (dependency vulnerabilities)
+                    ├── vulture (dead code)
+                    ├── radon (cyclomatic complexity)
+                    ├── gitnexus (structural code graph)
+                    └── merged SARIF report
 
-Deterministic Indexer (code-context-agent index)
-    ├── GitNexus analyze (Tree-sitter parsing, clustering, process tracing)
-    ├── Git hotspot + co-change JSON output
-    ├── Repomix signatures + orientation
-    ├── Static scanners (semgrep, typecheck, lint, complexity, dead code)
-    └── heuristic_summary.json (bridge to coordinator)
+              → check (tool availability checker)
 
-FastMCP v3 Server (code-context-agent serve)
-    ├── start_analysis / check_analysis (kickoff/poll)
-    ├── git_evolution (hotspots, coupling, contributors)
-    ├── static_scan_findings (semgrep, typecheck, lint, complexity, dead code)
-    ├── heuristic_summary (compact index metrics)
-    ├── list_repos
-    └── 5 resource templates (analysis artifacts)
+              → ci-init (CI/CD workflow template generation)
 
-Multi-Repo Registry (~/.code-context/registry.json)
-    └── list_repos MCP tool
+Multi-Repo Registry (~/.codeprobe/registry.json)
 ```
 
 ### Key source locations
 
 | Path | What |
 |------|------|
-| `src/code_context_agent/cli.py` | CLI entry point: `analyze`, `serve` commands |
-| `src/code_context_agent/config.py` | Settings via pydantic-settings, `CODE_CONTEXT_` prefix |
-| `src/code_context_agent/agent/coordinator.py` | Coordinator agent factory: tools, model, heuristic summary, lean prompt |
-| `src/code_context_agent/agent/factory.py` | Analysis tool collection + GitNexus/context7 MCP providers |
-| `src/code_context_agent/agent/runner.py` | Analysis runner with coordinator invocation + hook-based display |
-| `src/code_context_agent/agent/hooks.py` | HookProviders: quality, compaction, tool efficiency, reasoning, fail-fast, team dispatch, display |
-| `src/code_context_agent/tools/coordinator_tools.py` | 6 coordinator tools: `dispatch_team`, `read_team_findings`, `write_bundle`, `read_heuristic_summary`, `score_narrative`, `enrich_bundle` |
-| `src/code_context_agent/consumer/phases.py` | 5-phase `AnalysisPhase` enum and tool-to-phase mapping |
-| `src/code_context_agent/mcp/server.py` | FastMCP v3 server (complementary to GitNexus) |
-| `src/code_context_agent/tools/discovery.py` | ripgrep, repomix tools |
-| `src/code_context_agent/tools/git.py` | Git history analysis tools |
-| `src/code_context_agent/tools/search/` | BM25 ranked text search |
-| `src/code_context_agent/indexer.py` | Deterministic index pipeline (GitNexus + git + static scanners) |
-| `src/code_context_agent/mcp/registry.py` | Multi-repo registry with lazy graph cache |
-| `src/code_context_agent/templates/` | Jinja2 prompts: `coordinator.md.j2` (~35 lines), partials/, steering/. Rendering in `templates/__init__.py` |
-| `src/code_context_agent/models/output.py` | AnalysisResult, Bundle, BusinessLogicItem, ArchitecturalRisk, RefactoringCandidate, CodeHealthMetrics |
+| `src/codeprobe/cli.py` | CLI entry point: `index`, `scan`, `check`, `ci-init` commands |
+| `src/codeprobe/config.py` | Settings via pydantic-settings, `CODEPROBE_` prefix |
+| `src/codeprobe/sarif.py` | SARIF v2.1.0 Pydantic models + merge utility |
+| `src/codeprobe/scanners/` | 10 scanner modules + runner orchestrator |
+| `src/codeprobe/indexer.py` | Deterministic index pipeline (GitNexus + git + static scanners) |
+| `src/codeprobe/tools/discovery.py` | ripgrep, repomix utility functions |
+| `src/codeprobe/tools/git.py` | Git history analysis utility functions |
+| `src/codeprobe/tools/search/` | BM25 ranked text search |
+| `src/codeprobe/tools/shell_tool.py` | Shell execution utility |
+| `src/codeprobe/mcp/registry.py` | Multi-repo registry with lazy graph cache |
+| `src/codeprobe/models/output.py` | Output models |
+| `src/codeprobe/verdict.py` | (future) Verdict/scoring logic |
+| `src/codeprobe/temporal.py` | (future) Temporal workflow integration |
 
-### Tool categories (~25+)
+### Module categories
 
-- **Coordinator** (6): `dispatch_team`, `read_team_findings`, `write_bundle`, `read_heuristic_summary`, `score_narrative`, `enrich_bundle`
-- **Discovery** (12): `create_file_manifest`, `repomix_orientation`, `repomix_bundle`, `repomix_bundle_with_context`, `repomix_compressed_signatures`, `repomix_json_export`, `repomix_split_bundle`, `rg_search`, `write_file`, `write_file_list`, `read_file_bounded`
+- **Scanners** (10): `ruff`, `ty`, `semgrep`, `bandit`, `betterleaks`, `osv`, `vulture`, `radon`, `gitnexus` + `runner` orchestrator
+- **Discovery** (11): `create_file_manifest`, `repomix_orientation`, `repomix_bundle`, `repomix_bundle_with_context`, `repomix_compressed_signatures`, `repomix_json_export`, `repomix_split_bundle`, `rg_search`, `write_file`, `write_file_list`, `read_file_bounded`
 - **Search** (1): `bm25_search` (BM25 ranked text search via rank_bm25)
 - **Git** (7): `git_hotspots`, `git_files_changed_together`, `git_blame_summary`, `git_file_history`, `git_contributors`, `git_recent_commits`, `git_diff_file`
-- **Shell** (1): `shell`
-- **Orchestration** (1): `graph` (from strands_tools, multi-agent DAG)
-- **GitNexus MCP** (6+): `gitnexus_query`, `gitnexus_context`, `gitnexus_impact`, `gitnexus_detect_changes`, `gitnexus_cypher`, `gitnexus_list_repos`
-- **context7 MCP**: `context7_resolve-library-id`, `context7_query-docs`
-- **MCP Server** (6): `start_analysis`, `check_analysis`, `list_repos`, `git_evolution`, `static_scan_findings`, `heuristic_summary`. All responses include contextual `next_steps` hints.
+- **Shell** (1): `shell` in `tools/shell_tool.py`
 
 ### State management
 
-- **Team findings**: File-based at `.code-context/tmp/teams/{team_id}/findings.md` + `metadata.json`
-- **Heuristic summary**: `.code-context/heuristic_summary.json` (bridge between indexer and coordinator)
-- **Coordinator tools config**: Module-level `_output_dir`, `_repo_path`, `_tool_registry` in `tools/coordinator_tools.py`
-- **GitNexus**: GitNexus MCP server lifecycle managed by strands MCPClient in factory.py
-- **MCP jobs**: Module-level `_jobs` dict in `mcp/server.py` for kickoff/poll pattern
-- **Registry**: `~/.code-context/registry.json` with lazy graph cache (5-min TTL) in `mcp/registry.py`
+- **Heuristic summary**: `.codeprobe/heuristic_summary.json` (compact index metrics)
+- **Registry**: `~/.codeprobe/registry.json` with lazy graph cache (5-min TTL) in `mcp/registry.py`
 - **BM25 index cache**: Module-level `_indexes` dict in `tools/search/`
 - **Config**: Cached singleton via `get_settings()` with `@lru_cache`
 
 ## Patterns and conventions
 
-### Tools use the `@tool` decorator from strands
+### Plain functions (no decorators)
 
-```python
-from strands import tool
-
-@tool
-def my_tool(param: str, option: int = 10) -> str:
-    """Docstring becomes the tool description for the LLM.
-
-    Args:
-        param: Description used by the LLM for parameter understanding.
-        option: Description with default shown.
-    """
-    return json.dumps({"status": "success", "result": ...})
-```
-
-All tools return JSON strings. Error responses use `{"status": "error", "message": "..."}`.
-
-### MCP tools use `@mcp.tool` from FastMCP v3
-
-```python
-from fastmcp import FastMCP
-from typing import Annotated
-from pydantic import Field
-
-mcp = FastMCP("server-name")
-
-@mcp.tool
-def my_mcp_tool(
-    param: Annotated[str, Field(description="Description for AI")],
-) -> dict:
-    """First line = tool summary for search indexing.
-
-    USE THIS WHEN: ...
-    PREREQUISITE: ...
-
-    Returns:
-        {"key": "value", ...}
-    """
-    return {"key": "value"}
-```
-
-MCP tools return dicts (FastMCP handles serialization). Include `USE THIS WHEN` /
-`DO NOT USE IF` in docstrings so AI assistants know when to select the tool.
-
-### Imports inside functions to avoid circular imports
-
-The `factory.py` imports all tool modules inside `get_analysis_tools()` rather
-than at module level. Follow this pattern when adding new tool modules.
+Tool modules (`tools/discovery.py`, `tools/git.py`, `tools/shell_tool.py`) contain
+plain Python functions. There are no agent framework decorators (`@tool`, `@mcp.tool`).
+Functions return JSON strings or dicts. Error responses use `{"status": "error", "message": "..."}`.
 
 ### Pydantic models use custom base classes
 
@@ -155,8 +90,8 @@ Both are in `models/base.py`. Use `FrozenModel` for new data models.
 - Python 3.13+ (managed via `mise`)
 - Node.js 22+ (managed via `mise`)
 - `uv` for Python package management
-- External CLIs: `rg` (ripgrep), `repomix`, `npx` (for context7), `gitnexus` (GitNexus CLI for code graph indexing)
-- AWS credentials configured for Bedrock access
+- External CLIs: `rg` (ripgrep), `repomix`, `gitnexus` (GitNexus CLI for code graph indexing)
+- Scanner CLIs (optional, checked via `check` command): `semgrep`, `bandit`, `osv-scanner`, `vulture`, `radon`
 
 ### Commands
 
@@ -164,11 +99,16 @@ Both are in `models/base.py`. Use `FrozenModel` for new data models.
 |------|---------|
 | Install all deps | `mise run install:all` |
 | Install Python deps | `mise run install` |
-| Run CLI | `uv run code-context-agent` |
-| Analyze a repo | `uv run code-context-agent analyze /path/to/repo` |
-| Analyze (bundles only) | `uv run code-context-agent analyze /path --bundles-only` |
-| Index a repo | `uv run code-context-agent index /path/to/repo` |
-| Start MCP server | `uv run code-context-agent serve` |
+| Run CLI | `uv run codeprobe` |
+| Index a repo | `uv run codeprobe index /path/to/repo` |
+| Run all scanners | `uv run codeprobe scan .` |
+| Run specific scanners | `uv run codeprobe scan . --scanners ruff,ty` |
+| Raw SARIF to stdout | `uv run codeprobe scan . --format sarif` |
+| Check tool availability | `uv run codeprobe check` |
+| Generate CI/CD workflows | `uv run codeprobe ci-init .` |
+| Run all scanners (mise) | `mise run scan` |
+| Scanners → SARIF file | `mise run scan:sarif` |
+| Fast scanners only | `mise run scan:quick` |
 | Lint (Python) | `mise run lint` |
 | Format (Python) | `mise run format` |
 | Type check (Python) | `mise run typecheck` |
@@ -214,8 +154,8 @@ creates lightweight tags, `--follow-tags` only pushes annotated tags).
 
 - `pytest` with `asyncio_mode = "auto"`
 - Tests in `tests/` mirroring `src/` structure
+- 145 tests passing
 - Graph model and analysis have thorough unit tests
-- No integration tests yet for MCP server or full analysis pipeline
 
 ## CI/CD (GitLab)
 
@@ -227,31 +167,19 @@ Pipeline stages: lint → test → build-docs → pages → build → release
 
 ## Configuration reference
 
-All env vars use the `CODE_CONTEXT_` prefix:
+All env vars use the `CODEPROBE_` prefix:
 
 | Variable | Default | Notes |
 |----------|---------|-------|
-| `CODE_CONTEXT_MODEL_ID` | `global.anthropic.claude-opus-4-6-v1` | Bedrock model |
-| `CODE_CONTEXT_REGION` | `us-east-1` | AWS region |
-| `CODE_CONTEXT_TEMPERATURE` | `1.0` | Must be 1.0 for adaptive thinking |
-| `CODE_CONTEXT_REASONING_EFFORT` | `high` | Standard mode thinking effort |
-| `CODE_CONTEXT_FULL_REASONING_EFFORT` | `max` | Full mode thinking effort (Opus 4.6 only) |
-| `CODE_CONTEXT_GITNEXUS_ENABLED` | `true` | Enable GitNexus MCP for structural code intelligence |
-| `CODE_CONTEXT_AGENT_MAX_TURNS` | `1000` | Standard mode max turns |
-| `CODE_CONTEXT_AGENT_MAX_DURATION` | `1200` | Standard mode: 20 min default |
-| `CODE_CONTEXT_FULL_MAX_TURNS` | `3000` | Full mode max agent turns |
-| `CODE_CONTEXT_FULL_MAX_DURATION` | `3600` | Full mode: 60 min default |
-| `CODE_CONTEXT_TEAM_EXECUTION_TIMEOUT` | `900` | Max seconds per team swarm (standard) |
-| `CODE_CONTEXT_TEAM_NODE_TIMEOUT` | `900` | Max seconds per agent node in team (standard) |
-| `CODE_CONTEXT_FULL_TEAM_EXECUTION_TIMEOUT` | `2400` | Max seconds per team swarm (full) |
-| `CODE_CONTEXT_FULL_TEAM_NODE_TIMEOUT` | `1800` | Max seconds per agent node in team (full) |
-| `CODE_CONTEXT_CONTEXT7_ENABLED` | `true` | Requires npx |
-| `CODE_CONTEXT_OTEL_DISABLED` | `true` | Avoids context detachment errors |
+| `CODEPROBE_APP_NAME` | `codeprobe` | Application name |
+| `CODEPROBE_DEBUG` | `false` | Enable debug logging |
+| `CODEPROBE_LOG_LEVEL` | `INFO` | Log level |
+| `CODEPROBE_OUTPUT_FORMAT` | `rich` | Output format (`rich`, `json`, `plain`) |
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **code-context-agent** (2060 symbols, 4158 relationships, 113 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **codeprobe** (2060 symbols, 4158 relationships, 113 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
@@ -267,7 +195,7 @@ This project is indexed by GitNexus as **code-context-agent** (2060 symbols, 415
 
 1. `gitnexus_query({query: "<error or symptom>"})` — find execution flows related to the issue
 2. `gitnexus_context({name: "<suspect function>"})` — see all callers, callees, and process participation
-3. `READ gitnexus://repo/code-context-agent/process/{processName}` — trace the full execution flow step by step
+3. `READ gitnexus://repo/codeprobe/process/{processName}` — trace the full execution flow step by step
 4. For regressions: `gitnexus_detect_changes({scope: "compare", base_ref: "main"})` — see what your branch changed
 
 ## When Refactoring
@@ -306,10 +234,10 @@ This project is indexed by GitNexus as **code-context-agent** (2060 symbols, 415
 
 | Resource | Use for |
 |----------|---------|
-| `gitnexus://repo/code-context-agent/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/code-context-agent/clusters` | All functional areas |
-| `gitnexus://repo/code-context-agent/processes` | All execution flows |
-| `gitnexus://repo/code-context-agent/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/codeprobe/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/codeprobe/clusters` | All functional areas |
+| `gitnexus://repo/codeprobe/processes` | All execution flows |
+| `gitnexus://repo/codeprobe/process/{name}` | Step-by-step execution trace |
 
 ## Self-Check Before Finishing
 

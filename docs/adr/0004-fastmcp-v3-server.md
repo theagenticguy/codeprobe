@@ -6,7 +6,7 @@
 
 ## Context
 
-AI coding assistants (Claude Code, Cursor, Windsurf) can consume MCP servers to gain new capabilities. code-context-agent produces valuable analysis artifacts (code graphs, narrated context, business logic rankings) that assistants should be able to access programmatically.
+AI coding assistants (Claude Code, Cursor, Windsurf) can consume MCP servers to gain new capabilities. codeprobe produces valuable analysis artifacts (code graphs, narrated context, business logic rankings) that assistants should be able to access programmatically.
 
 Key requirements:
 
@@ -24,14 +24,14 @@ Alternatives considered:
 
 Use FastMCP v3 (`fastmcp>=3.0.2,<4`) with a deliberate tool selection strategy: expose only differentiator tools that AI assistants cannot get elsewhere.
 
-The server is implemented in `src/code_context_agent/mcp/server.py` and exposes:
+The server is implemented in `src/codeprobe/mcp/server.py` and exposes:
 
 **Tools (8):**
 - `start_analysis` / `check_analysis`: Kickoff/poll pattern for long-running analysis. Jobs are tracked in a module-level `_jobs` dict with `asyncio.create_task` for background execution.
 - `query_code_graph`: Dispatch-based router to 12 graph algorithms (hotspots, foundations, trust, modules, entry_points, coupling, similar, dependencies, category, triangles, flows, blast_radius)
 - `explore_code_graph`: Progressive disclosure with 6 actions (overview, expand_node, expand_module, path, category, status)
 - `get_graph_stats`: Quick graph composition summary (node/edge counts, types, metrics)
-- `list_repos`: Discover all analyzed repositories from the multi-repo registry (`~/.code-context/registry.json`)
+- `list_repos`: Discover all analyzed repositories from the multi-repo registry (`~/.codeprobe/registry.json`)
 - `diff_impact`: Map git diff hunks to affected graph symbols, propagate blast radius, and suggest tests
 - `execute_cypher`: Run read-only Cypher queries against the KuzuDB persistent graph backend
 
@@ -57,5 +57,5 @@ Commodity tools (ripgrep search, LSP symbols, git history, AST-grep patterns, sh
 
 **Neutral:**
 
-- The server is started via `code-context-agent serve` CLI command, which delegates to `mcp.run()`
+- The server is started via `codeprobe serve` CLI command, which delegates to `mcp.run()`
 - Graph algorithms are dispatched via `_build_algorithm_dispatch()` and `_build_explore_dispatch()` helper functions that return callable dispatch tables

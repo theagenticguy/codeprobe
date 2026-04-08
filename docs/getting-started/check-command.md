@@ -7,7 +7,7 @@ The `check` command verifies that all external tool dependencies are installed a
 ## Usage
 
 ```bash
-code-context-agent check
+codeprobe check
 ```
 
 ## Output
@@ -50,4 +50,4 @@ Exit code: `0` if all tools are available, `1` if any are missing.
 When running `--full` mode, the check is run automatically before analysis starts. If tools are missing, a warning is printed but analysis proceeds.
 
 !!! tip
-    Run `code-context-agent check` after installation to verify your environment before your first analysis.
+    Run `codeprobe check` after installation to verify your environment before your first analysis.

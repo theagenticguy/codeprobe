@@ -22,7 +22,7 @@ export AWS_PROFILE=your-profile
 export AWS_REGION=us-east-1
 ```
 
-Default model: `global.anthropic.claude-opus-4-6-v1` (configurable via `CODE_CONTEXT_MODEL_ID`)
+Default model: `global.anthropic.claude-opus-4-6-v1` (configurable via `CODEPROBE_MODEL_ID`)
 
 ### External CLI Tools
 
@@ -50,18 +50,18 @@ Optional static analysis tools (enrich indexer output):
 === "uv tool (recommended)"
 
     ```bash
-    uv tool install code-context-agent
+    uv tool install codeprobe
     ```
 
-    This installs the CLI globally and makes the `code-context-agent` command available.
+    This installs the CLI globally and makes the `codeprobe` command available.
 
 === "Development setup"
 
     ```bash
-    git clone https://github.com/theagenticguy/code-context-agent.git
-    cd code-context-agent
+    git clone https://github.com/theagenticguy/codeprobe.git
+    cd codeprobe
     uv sync --all-groups
-    uv run code-context-agent
+    uv run codeprobe
     ```
 
     This installs all dependency groups including dev tools (ruff, pytest, commitizen) and security tools (bandit, semgrep).
@@ -70,13 +70,13 @@ Optional static analysis tools (enrich indexer output):
 
 ```bash
 # Check version
-code-context-agent --version
+codeprobe --version
 
 # Verify external tool dependencies
-code-context-agent check
+codeprobe check
 
 # Show help
-code-context-agent --help
+codeprobe --help
 ```
 
 The `check` command verifies that core tools (ripgrep, gitnexus, repomix, npx), static analysis tools (semgrep, ruff, ty, radon, vulture, pipdeptree), security scanners (betterleaks, bandit, osv-scanner), and AWS credentials are available. See [Check Command](check-command.md) for details.

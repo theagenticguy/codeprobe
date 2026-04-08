@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from code_context_agent.models.output import (
+from codeprobe.models.output import (
     AnalysisResult,
     ArchitecturalRisk,
     Bundle,

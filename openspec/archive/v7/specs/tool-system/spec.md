@@ -1,6 +1,6 @@
 # Tool System Specification
 
-> Global spec documenting the 47+ tool system in code-context-agent v7.1.0.
+> Global spec documenting the 47+ tool system in codeprobe v7.1.0.
 > Last updated: 2026-03-22
 
 ## Purpose
@@ -37,7 +37,7 @@ MCP tools use `@mcp.tool` from FastMCP v3 and return dicts (FastMCP handles seri
 | `repomix_split_bundle` | discovery.py | Split large bundles into numbered chunks |
 | `rg_search` | discovery.py | Ripgrep search with JSON output; count_only mode |
 | `read_file_bounded` | discovery.py | Bounded file reading with line numbers and pagination |
-| `write_file` | discovery.py | Write to .code-context/ only (security enforced) |
+| `write_file` | discovery.py | Write to .codeprobe/ only (security enforced) |
 | `write_file_list` | discovery.py | Write curated file path list for bundling |
 
 ### Search Tools (1)
@@ -155,7 +155,7 @@ The MCP server (`mcp/server.py`) exposes additional tools for external AI client
 | `query_code_graph` | Run graph algorithms (all standard + blast_radius, flows, diff_impact) |
 | `explore_code_graph` | Progressive disclosure exploration |
 | `get_graph_stats` | Quick graph summary |
-| `list_repos` | List all repos in the multi-repo registry (~/.code-context/registry.json) |
+| `list_repos` | List all repos in the multi-repo registry (~/.codeprobe/registry.json) |
 | `diff_impact` | Map git diff to impacted nodes and suggest tests |
 | `execute_cypher` | Run read-only Cypher queries against a KuzuDB graph |
 

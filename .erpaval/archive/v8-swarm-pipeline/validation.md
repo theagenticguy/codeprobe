@@ -16,16 +16,16 @@
 ## Files Changed
 
 ### New files
-- `src/code_context_agent/agent/swarm.py` — Swarm factory with 4 specialist nodes
+- `src/codeprobe/agent/swarm.py` — Swarm factory with 4 specialist nodes
 
 ### Modified files
-- `src/code_context_agent/agent/runner.py` — Complete rewrite: AG-UI → Swarm + hooks
-- `src/code_context_agent/agent/analysts.py` — Added Swarm handoff prompts + `get_swarm_prompt()`
-- `src/code_context_agent/agent/hooks.py` — Added 4 new hooks: SwarmDisplay, ToolDisplay, JsonLog, JsonLogSwarm
-- `src/code_context_agent/agent/factory.py` — Updated for tuple return from `create_all_hooks()`
-- `src/code_context_agent/consumer/state.py` — Added SwarmAgentState, multi-agent tracking methods
-- `src/code_context_agent/consumer/rich_consumer.py` — Added multi-agent Layout dashboard
-- `src/code_context_agent/consumer/__init__.py` — Exported SwarmAgentState
+- `src/codeprobe/agent/runner.py` — Complete rewrite: AG-UI → Swarm + hooks
+- `src/codeprobe/agent/analysts.py` — Added Swarm handoff prompts + `get_swarm_prompt()`
+- `src/codeprobe/agent/hooks.py` — Added 4 new hooks: SwarmDisplay, ToolDisplay, JsonLog, JsonLogSwarm
+- `src/codeprobe/agent/factory.py` — Updated for tuple return from `create_all_hooks()`
+- `src/codeprobe/consumer/state.py` — Added SwarmAgentState, multi-agent tracking methods
+- `src/codeprobe/consumer/rich_consumer.py` — Added multi-agent Layout dashboard
+- `src/codeprobe/consumer/__init__.py` — Exported SwarmAgentState
 - `tests/test_hooks.py` — Updated for tuple return, added 3 new hook tests
 - `pyproject.toml` — Removed ag-ui-protocol, ag-ui-strands
 - `docs/adr/0003-ag-ui-event-streaming.md` — Status: Superseded

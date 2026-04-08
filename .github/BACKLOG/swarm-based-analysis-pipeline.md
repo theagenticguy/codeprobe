@@ -27,7 +27,7 @@ Already implemented. LSP + AST-grep + git + framework detection → rich graph (
 from strands.multiagent import Swarm
 
 # Load pre-built index
-graph = load_graph(".code-context/code_graph.json")  # 6K+ nodes
+graph = load_graph(".codeprobe/code_graph.json")  # 6K+ nodes
 
 # Specialist agents with focused tools + graph context
 structure_analyst = Agent(
@@ -97,7 +97,7 @@ Replace with:
 ## Implementation Phases
 
 ### Phase 1: Index → Analyze integration
-- `analyze` loads pre-built graph from `.code-context/code_graph.json`
+- `analyze` loads pre-built graph from `.codeprobe/code_graph.json`
 - Graph summary injected into agent system prompt
 - Graph query tools operate on the pre-built graph (not a new empty one)
 

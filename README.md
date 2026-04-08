@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="assets/social-preview.png" alt="code-context-agent" width="100%">
+  <img src="assets/social-preview.png" alt="codeprobe" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/theagenticguy/code-context-agent/releases"><img src="https://img.shields.io/github/v/release/theagenticguy/code-context-agent?style=flat-square&color=blue" alt="Release"></a>
+  <a href="https://github.com/theagenticguy/codeprobe/releases"><img src="https://img.shields.io/github/v/release/theagenticguy/codeprobe?style=flat-square&color=blue" alt="Release"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.13%2B-blue?style=flat-square&logo=python&logoColor=white" alt="Python 3.13+"></a>
-  <a href="https://github.com/theagenticguy/code-context-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green?style=flat-square" alt="License"></a>
-  <a href="https://github.com/theagenticguy/code-context-agent/actions"><img src="https://img.shields.io/github/actions/workflow/status/theagenticguy/code-context-agent/ci.yml?style=flat-square&label=CI" alt="CI"></a>
-  <a href="https://github.com/theagenticguy/code-context-agent"><img src="https://img.shields.io/github/stars/theagenticguy/code-context-agent?style=flat-square&color=yellow" alt="Stars"></a>
+  <a href="https://github.com/theagenticguy/codeprobe/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green?style=flat-square" alt="License"></a>
+  <a href="https://github.com/theagenticguy/codeprobe/actions"><img src="https://img.shields.io/github/actions/workflow/status/theagenticguy/codeprobe/ci.yml?style=flat-square&label=CI" alt="CI"></a>
+  <a href="https://github.com/theagenticguy/codeprobe"><img src="https://img.shields.io/github/stars/theagenticguy/codeprobe?style=flat-square&color=yellow" alt="Stars"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/linter-ruff-purple?style=flat-square" alt="Ruff"></a>
   <a href="https://github.com/astral-sh/ty"><img src="https://img.shields.io/badge/types-ty-blue?style=flat-square" alt="ty"></a>
 </p>
@@ -16,9 +16,9 @@
 
 ---
 
-# code-context-agent
+# codeprobe
 
-`code-context-agent` uses Claude Opus 4.6 (via Amazon Bedrock) with 27+ tools to analyze unfamiliar codebases and produce structured context documentation for AI coding assistants. It combines a deterministic indexer, a coordinator agent that dispatches parallel specialist teams, GitNexus code intelligence (Tree-sitter parsing, clustering, process tracing), git history analysis, static analysis (semgrep, radon, vulture, knip), BM25 ranked search, and intelligent code bundling (repomix) to generate narrated markdown that helps developers and AI assistants quickly understand a codebase's architecture and business logic.
+`codeprobe` uses Claude Opus 4.6 (via Amazon Bedrock) with 27+ tools to analyze unfamiliar codebases and produce structured context documentation for AI coding assistants. It combines a deterministic indexer, a coordinator agent that dispatches parallel specialist teams, GitNexus code intelligence (Tree-sitter parsing, clustering, process tracing), git history analysis, static analysis (semgrep, radon, vulture, knip), BM25 ranked search, and intelligent code bundling (repomix) to generate narrated markdown that helps developers and AI assistants quickly understand a codebase's architecture and business logic.
 
 > [!CAUTION]
 > This CLI runs a **fully autonomous AI agent loop**. The agent decides which tools to invoke, what files to read, and what shell commands to run. While shell commands are restricted to a read-only allowlist and all inputs are validated, the agent makes its own decisions within those bounds. **Review all generated output before using it in production.**
@@ -59,7 +59,7 @@ These principles guide every design decision. See [Design Tenets](docs/architect
 - **BM25 ranked search**: TF-IDF-style relevance ranking that complements ripgrep's exact pattern matching
 - **Verdict command**: Deterministic change assessment for PRs/diffs with CI/CD exit codes, no LLM calls, runs in under 60 seconds
 - **CI/CD integration**: `ci-init` generates GitHub Actions and GitLab CI workflows for nightly analysis, on-merge indexing, and PR verdicts
-- **Multi-repo MCP registry**: Track multiple analyzed repositories in `~/.code-context/registry.json` and switch between them from any MCP client
+- **Multi-repo MCP registry**: Track multiple analyzed repositories in `~/.codeprobe/registry.json` and switch between them from any MCP client
 - **Git-aware bundling**: Embeds diffs, commit history, and coupling data directly in context bundles
 - **Tree-sitter compression**: Extract signatures/types only, stripping function bodies for token efficiency
 - **Structured output**: Pydantic-typed `AnalysisResult` with ranked business logic, risks, and risk profiles
@@ -96,7 +96,7 @@ flowchart TD
     CO -.-> F[HookProviders<br/>quality + efficiency + fail-fast]
     B4 --> Q[FastMCP Server<br/>11 MCP tools]
     Q --> R[Claude Code / Cursor<br/>MCP clients]
-    Q --> REG[Multi-Repo Registry<br/>~/.code-context/registry.json]
+    Q --> REG[Multi-Repo Registry<br/>~/.codeprobe/registry.json]
 ```
 
 ### Tool Categories
@@ -146,7 +146,7 @@ export AWS_PROFILE=your-profile
 export AWS_REGION=us-east-1
 ```
 
-Default model: `global.anthropic.claude-opus-4-6-v1` (configurable via `CODE_CONTEXT_MODEL_ID`)
+Default model: `global.anthropic.claude-opus-4-6-v1` (configurable via `CODEPROBE_MODEL_ID`)
 
 ### 3. External CLI Tools
 
@@ -163,13 +163,13 @@ Default model: `global.anthropic.claude-opus-4-6-v1` (configurable via `CODE_CON
 
 ```bash
 # Install from package
-uv tool install code-context-agent
+uv tool install codeprobe
 
 # Or development setup
-git clone https://github.com/theagenticguy/code-context-agent.git
-cd code-context-agent
+git clone https://github.com/theagenticguy/codeprobe.git
+cd codeprobe
 uv sync --all-groups
-uv run code-context-agent
+uv run codeprobe
 ```
 
 ---
@@ -180,31 +180,31 @@ uv run code-context-agent
 
 ```bash
 # Analyze current directory
-code-context-agent analyze .
+codeprobe analyze .
 
 # Analyze specific repository
-code-context-agent analyze /path/to/repo
+codeprobe analyze /path/to/repo
 
 # Focus on specific area
-code-context-agent analyze . --focus "authentication system"
+codeprobe analyze . --focus "authentication system"
 
 # Issue-focused analysis
-code-context-agent analyze . --issue "gh:1694"
+codeprobe analyze . --issue "gh:1694"
 
 # Custom output directory
-code-context-agent analyze . --output-dir ./analysis
+codeprobe analyze . --output-dir ./analysis
 
 # Quiet mode
-code-context-agent analyze . --quiet
+codeprobe analyze . --quiet
 
 # Debug mode
-code-context-agent analyze . --debug
+codeprobe analyze . --debug
 
 # Generate only bundle files (skip CONTEXT.md)
-code-context-agent analyze . --bundles-only
+codeprobe analyze . --bundles-only
 
 # Incremental analysis since a git ref (accepted but not yet fully implemented)
-code-context-agent analyze . --since "2025-01-01"
+codeprobe analyze . --since "2025-01-01"
 ```
 
 The agent automatically determines analysis depth based on repository size and complexity. Use `--full` for exhaustive analysis.
@@ -223,13 +223,13 @@ The analysis pipeline runs in five phases:
 
 ```bash
 # Exhaustive analysis (no size limits, all graph algorithms, fail-fast)
-code-context-agent analyze . --full
+codeprobe analyze . --full
 
 # Full + focused on specific area
-code-context-agent analyze . --full --focus "authentication"
+codeprobe analyze . --full --focus "authentication"
 
 # Verify external tool dependencies
-code-context-agent check
+codeprobe check
 ```
 
 ### Index (LLM-Free)
@@ -238,13 +238,13 @@ Build a deterministic index without any LLM calls -- fast, cheap, and reproducib
 
 ```bash
 # Index the current directory
-code-context-agent index .
+codeprobe index .
 
 # Index a specific repo with custom output
-code-context-agent index /path/to/repo --output-dir ./output
+codeprobe index /path/to/repo --output-dir ./output
 
 # Quiet mode (errors only)
-code-context-agent index . --quiet
+codeprobe index . --quiet
 ```
 
 ### MCP Server
@@ -253,10 +253,10 @@ Expose the analysis capabilities to coding agents (Claude Code, Cursor, etc.) vi
 
 ```bash
 # stdio transport (for Claude Desktop, Claude Code)
-code-context-agent serve
+codeprobe serve
 
 # HTTP transport (for networked/multi-client access)
-code-context-agent serve --transport http --port 8000
+codeprobe serve --transport http --port 8000
 ```
 
 The MCP server complements GitNexus (structural code intelligence) with capabilities GitNexus does not provide: the full analysis pipeline, git evolution data, static scan findings, change verdicts, and risk trends. Commodity tools (ripgrep, git) are intentionally not exposed since they are already available in every coding agent.
@@ -279,7 +279,7 @@ All MCP tool responses include **next-step hints** guiding the AI client toward 
 
 ## Output Files
 
-All outputs are written to `.code-context/` (or custom `--output-dir`):
+All outputs are written to `.codeprobe/` (or custom `--output-dir`):
 
 | File | Description |
 |------|-------------|
@@ -306,22 +306,22 @@ All outputs are written to `.code-context/` (or custom `--output-dir`):
 
 ## Configuration
 
-All configuration uses the `CODE_CONTEXT_` prefix:
+All configuration uses the `CODEPROBE_` prefix:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CODE_CONTEXT_MODEL_ID` | `global.anthropic.claude-opus-4-6-v1` | Bedrock model ID |
-| `CODE_CONTEXT_REGION` | `us-east-1` | AWS region |
-| `CODE_CONTEXT_TEMPERATURE` | `1.0` | Model temperature (must be 1.0 for thinking) |
-| `CODE_CONTEXT_REASONING_EFFORT` | `high` | Standard mode thinking effort |
-| `CODE_CONTEXT_FULL_REASONING_EFFORT` | `max` | Full mode thinking effort (Opus 4.6 only) |
-| `CODE_CONTEXT_AGENT_MAX_TURNS` | `1000` | Max agent turns (standard mode) |
-| `CODE_CONTEXT_AGENT_MAX_DURATION` | `1200` | Timeout in seconds (default: 20 min) |
-| `CODE_CONTEXT_FULL_MAX_TURNS` | `3000` | Max agent turns (full mode) |
-| `CODE_CONTEXT_FULL_MAX_DURATION` | `3600` | Timeout in seconds for full mode (default: 60 min) |
-| `CODE_CONTEXT_GITNEXUS_ENABLED` | `true` | Enable GitNexus MCP for structural code intelligence |
-| `CODE_CONTEXT_CONTEXT7_ENABLED` | `true` | Enable context7 MCP for library doc lookup |
-| `CODE_CONTEXT_OTEL_DISABLED` | `true` | Disable OpenTelemetry tracing |
+| `CODEPROBE_MODEL_ID` | `global.anthropic.claude-opus-4-6-v1` | Bedrock model ID |
+| `CODEPROBE_REGION` | `us-east-1` | AWS region |
+| `CODEPROBE_TEMPERATURE` | `1.0` | Model temperature (must be 1.0 for thinking) |
+| `CODEPROBE_REASONING_EFFORT` | `high` | Standard mode thinking effort |
+| `CODEPROBE_FULL_REASONING_EFFORT` | `max` | Full mode thinking effort (Opus 4.6 only) |
+| `CODEPROBE_AGENT_MAX_TURNS` | `1000` | Max agent turns (standard mode) |
+| `CODEPROBE_AGENT_MAX_DURATION` | `1200` | Timeout in seconds (default: 20 min) |
+| `CODEPROBE_FULL_MAX_TURNS` | `3000` | Max agent turns (full mode) |
+| `CODEPROBE_FULL_MAX_DURATION` | `3600` | Timeout in seconds for full mode (default: 60 min) |
+| `CODEPROBE_GITNEXUS_ENABLED` | `true` | Enable GitNexus MCP for structural code intelligence |
+| `CODEPROBE_CONTEXT7_ENABLED` | `true` | Enable context7 MCP for library doc lookup |
+| `CODEPROBE_OTEL_DISABLED` | `true` | Disable OpenTelemetry tracing |
 
 ---
 
@@ -330,7 +330,7 @@ All configuration uses the `CODE_CONTEXT_` prefix:
 | Task | Command |
 |------|---------|
 | Install dependencies | `uv sync --all-groups` |
-| Run CLI | `uv run code-context-agent` |
+| Run CLI | `uv run codeprobe` |
 | Lint | `uvx ruff check src/` |
 | Format | `uvx ruff format src/` |
 | Type check | `uvx ty check src/` |
@@ -341,7 +341,7 @@ All configuration uses the `CODE_CONTEXT_` prefix:
 ### Project Structure
 
 ```
-src/code_context_agent/
+src/codeprobe/
 ├── cli.py              # CLI entry point: analyze, index, verdict, ci-init, serve, check
 ├── config.py           # Configuration (pydantic-settings)
 ├── indexer.py          # Deterministic 16-step indexer (no LLM)
@@ -356,7 +356,7 @@ src/code_context_agent/
 │   └── hooks.py        # HookProviders: quality, efficiency, fail-fast
 ├── mcp/                # FastMCP v3 server (11 tools)
 │   ├── server.py       # MCP tools, resources, and server definition
-│   └── registry.py     # Multi-repo registry (~/.code-context/registry.json)
+│   └── registry.py     # Multi-repo registry (~/.codeprobe/registry.json)
 ├── ci/                 # CI/CD workflow generation (GitHub Actions, GitLab CI)
 ├── issues/             # Issue provider integration (GitHub)
 ├── templates/          # Jinja2 prompt templates

@@ -60,7 +60,7 @@ The dashboard panel displays the following sections from top to bottom:
 4. **Discovery feed** -- last 3 notable findings with diamond bullet markers
 5. **Active tool spinner** -- currently executing tool with elapsed time
 6. **Recent tools** -- last 8 completed tools with status icons
-7. **Mode badge** -- panel title shows `Code Context Agent [FULL]` when in full mode
+7. **Mode badge** -- panel title shows `codeprobe [FULL]` when in full mode
 
 !!! info "Dashboard updates"
     The dashboard uses Rich `Live` with a 2fps refresh rate. `ToolDisplayHook`

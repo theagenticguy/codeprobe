@@ -9,7 +9,7 @@ The `--full` flag runs an exhaustive analysis with no size limits. It was introd
 
 ```mermaid
 flowchart LR
-    A[code-context-agent analyze] --> B{--full?}
+    A[codeprobe analyze] --> B{--full?}
     B -- No --> C[Standard Mode]
     B -- Yes --> D[Full Mode]
     C --> C1[Selective analysis]
@@ -24,10 +24,10 @@ flowchart LR
 
 ```bash
 # Exhaustive analysis of a repository
-code-context-agent analyze /path/to/repo --full
+codeprobe analyze /path/to/repo --full
 
 # Full mode with a focus area
-code-context-agent analyze . --full --focus "authentication"
+codeprobe analyze . --full --focus "authentication"
 ```
 
 ## What Changes in Full Mode
@@ -65,7 +65,7 @@ All other tool errors are treated as fatal in full mode.
 
 Full mode uses the same output structure as standard mode (`CONTEXT.md`, `bundles/BUNDLE.{area}.md`, etc.) but with extended analysis depth, more teams dispatched, and all dependencies looked up via context7. The increased turn and duration limits allow the coordinator to dispatch more investigation teams and produce richer bundle content.
 
-All files are written to `.code-context/` (or your custom `--output-dir`).
+All files are written to `.codeprobe/` (or your custom `--output-dir`).
 
 ## Configuration
 
@@ -73,14 +73,14 @@ Full mode overrides the standard duration and turn limits. These can be tuned vi
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CODE_CONTEXT_FULL_MAX_DURATION` | `3600` | Max duration for full mode in seconds (range: 300--14400) |
-| `CODE_CONTEXT_FULL_MAX_TURNS` | `3000` | Max agent turns for full mode (range: 100--10000) |
+| `CODEPROBE_FULL_MAX_DURATION` | `3600` | Max duration for full mode in seconds (range: 300--14400) |
+| `CODEPROBE_FULL_MAX_TURNS` | `3000` | Max agent turns for full mode (range: 100--10000) |
 
 ```bash
 # Example: allow up to 2 hours for a very large codebase
-export CODE_CONTEXT_FULL_MAX_DURATION=7200
-export CODE_CONTEXT_FULL_MAX_TURNS=5000
-code-context-agent analyze /path/to/monorepo --full
+export CODEPROBE_FULL_MAX_DURATION=7200
+export CODEPROBE_FULL_MAX_TURNS=5000
+codeprobe analyze /path/to/monorepo --full
 ```
 
 ## Flag Combinations

@@ -16,7 +16,7 @@ The agent already has dedicated tools for most operations (ripgrep for search, r
 
 ## Decision
 
-Implement a security-hardened shell tool at `src/code_context_agent/tools/shell_tool.py` with three defense layers:
+Implement a security-hardened shell tool at `src/codeprobe/tools/shell_tool.py` with three defense layers:
 
 **1. Program allowlist (~50 read-only programs):**
 ```

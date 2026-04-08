@@ -77,7 +77,7 @@ uvx ruff format src/
 uvx ty check src/
 
 # Type check specific file
-uvx ty check src/code_context_agent/cli.py
+uvx ty check src/codeprobe/cli.py
 ```
 
 ---

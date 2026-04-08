@@ -22,12 +22,12 @@ flowchart LR
 ```
 
 !!! warning "Prerequisite"
-    The verdict command requires a `.code-context/` directory from a prior `index` or `analyze` run. Without it, the engine has no pre-computed context to evaluate against.
+    The verdict command requires a `.codeprobe/` directory from a prior `index` or `analyze` run. Without it, the engine has no pre-computed context to evaluate against.
 
 ## Usage
 
 ```bash
-code-context-agent verdict [PATH] [OPTIONS]
+codeprobe verdict [PATH] [OPTIONS]
 ```
 
 ### Arguments
@@ -49,16 +49,16 @@ code-context-agent verdict [PATH] [OPTIONS]
 
 ```bash
 # Basic usage — compare current branch against main
-code-context-agent verdict .
+codeprobe verdict .
 
 # Compare against a specific base branch
-code-context-agent verdict . --base origin/develop
+codeprobe verdict . --base origin/develop
 
 # JSON output for CI/CD consumption
-code-context-agent verdict . --base main --output-format json
+codeprobe verdict . --base main --output-format json
 
 # CI/CD mode with exit codes
-code-context-agent verdict . --base main --output-format json --exit-code
+codeprobe verdict . --base main --output-format json --exit-code
 ```
 
 ## Verdict Tiers
@@ -169,7 +169,7 @@ The verdict engine checks how current the pre-computed analysis is:
 | `outdated` | > 7 days | -0.30 |
 
 !!! tip
-    If the index is `outdated`, the verdict automatically escalates to at least `single_review` regardless of other signals. Re-run `code-context-agent index` to refresh.
+    If the index is `outdated`, the verdict automatically escalates to at least `single_review` regardless of other signals. Re-run `codeprobe index` to refresh.
 
 ## CI/CD Integration
 

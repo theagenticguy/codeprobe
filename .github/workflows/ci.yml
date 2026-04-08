@@ -56,7 +56,7 @@ jobs:
         run: |
           uv run pytest \
             --junitxml=report.xml \
-            --cov=src/code_context_agent \
+            --cov=src/codeprobe \
             --cov-report=term-missing:skip-covered \
             --cov-report=xml:coverage.xml \
             --cov-branch

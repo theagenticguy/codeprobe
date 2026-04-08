@@ -1,10 +1,10 @@
 # Hook System
 
-code-context-agent uses Strands HookProviders to guide agent behavior without
+codeprobe uses Strands HookProviders to guide agent behavior without
 modifying tool implementations. Hooks intercept events (tool calls, model
 invocations, Swarm node transitions) and can log, warn, enrich, or halt execution.
 
-All 9 hook providers live in `src/code_context_agent/agent/hooks.py`.
+All 9 hook providers live in `src/codeprobe/agent/hooks.py`.
 See [Coordinator Pipeline](coordinator.md) for how hooks integrate with the multi-agent pipeline.
 
 ---

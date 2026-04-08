@@ -1,6 +1,6 @@
 # Tools Overview
 
-code-context-agent ships with **27 built-in tools** plus runtime MCP tools from GitNexus (6+) and context7 (2), organized into 7 categories. An **11-tool MCP server** is also available for external AI clients. The Strands coordinator agent selects and orchestrates tools automatically based on the codebase being analyzed.
+codeprobe ships with **27 built-in tools** plus runtime MCP tools from GitNexus (6+) and context7 (2), organized into 7 categories. An **11-tool MCP server** is also available for external AI clients. The Strands coordinator agent selects and orchestrates tools automatically based on the codebase being analyzed.
 
 ## Tool Inventory
 
@@ -46,7 +46,7 @@ Eleven tools for file discovery, content bundling, and text search. See [Discove
 | `repomix_split_bundle` | Split large bundles into multiple chunks |
 | `rg_search` | Regex search using ripgrep with count mode |
 | `write_file_list` | Write curated file path lists for bundling |
-| `write_file` | Write content to `.code-context/` output directory |
+| `write_file` | Write content to `.codeprobe/` output directory |
 | `read_file_bounded` | Read a file with line bounds for safe analysis |
 
 ## Search
@@ -87,7 +87,7 @@ One security-hardened shell tool. See [Shell](shell.md) for full documentation.
 
 ## GitNexus MCP
 
-Six tools provided by the [GitNexus](https://www.npmjs.com/package/gitnexus) MCP server at runtime. These provide structural code intelligence via a Tree-sitter-powered knowledge graph. Enabled when `CODE_CONTEXT_GITNEXUS_ENABLED=true` (default) and `npx` is available.
+Six tools provided by the [GitNexus](https://www.npmjs.com/package/gitnexus) MCP server at runtime. These provide structural code intelligence via a Tree-sitter-powered knowledge graph. Enabled when `CODEPROBE_GITNEXUS_ENABLED=true` (default) and `npx` is available.
 
 | Tool | Description |
 |------|-------------|
@@ -100,7 +100,7 @@ Six tools provided by the [GitNexus](https://www.npmjs.com/package/gitnexus) MCP
 
 ## context7 MCP
 
-Two tools provided by the [context7](https://www.npmjs.com/package/@upstash/context7-mcp) MCP server for library documentation lookup. Enabled when `CODE_CONTEXT_CONTEXT7_ENABLED=true` (default) and `npx` is available.
+Two tools provided by the [context7](https://www.npmjs.com/package/@upstash/context7-mcp) MCP server for library documentation lookup. Enabled when `CODEPROBE_CONTEXT7_ENABLED=true` (default) and `npx` is available.
 
 | Tool | Description |
 |------|-------------|

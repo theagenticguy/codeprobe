@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from code_context_agent.tools.search.bm25 import BM25Index, _find_matching_lines, _tokenize
+from codeprobe.tools.search.bm25 import BM25Index, _find_matching_lines, _tokenize
 
 if TYPE_CHECKING:
     from pathlib import Path
-from code_context_agent.tools.search.tools import _indexes, bm25_search
+from codeprobe.tools.search.tools import _indexes, bm25_search
 
 
 class TestBM25Index:
@@ -148,8 +148,8 @@ class TestBM25SearchTool:
         assert _indexes[cache_key] is first_index
 
     def test_uses_manifest_when_present(self, tmp_path: Path) -> None:
-        # Create .code-context/files.all.txt manifest
-        code_ctx = tmp_path / ".code-context"
+        # Create .codeprobe/files.all.txt manifest
+        code_ctx = tmp_path / ".codeprobe"
         code_ctx.mkdir()
         (tmp_path / "src.py").write_text("source code")
         (tmp_path / "other.py").write_text("other stuff")

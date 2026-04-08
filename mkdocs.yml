@@ -1,9 +1,9 @@
-site_name: code-context-agent
-site_url: https://theagenticguy.github.io/code-context-agent
+site_name: codeprobe
+site_url: https://theagenticguy.github.io/codeprobe
 site_description: AI-powered CLI tool for automated codebase analysis and context generation
 copyright: Copyright 2025 Laith Al-Saadoon. Apache 2.0 License.
-repo_url: https://github.com/theagenticguy/code-context-agent
-repo_name: theagenticguy/code-context-agent
+repo_url: https://github.com/theagenticguy/codeprobe
+repo_name: theagenticguy/codeprobe
 docs_dir: docs
 site_dir: site
 use_directory_urls: true
@@ -61,7 +61,7 @@ extra_css:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/theagenticguy/code-context-agent
+      link: https://github.com/theagenticguy/codeprobe
 
 plugins:
   - search:

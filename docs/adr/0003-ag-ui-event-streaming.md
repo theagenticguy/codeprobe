@@ -23,7 +23,7 @@ Alternatives considered:
 
 Use the AG-UI protocol (`ag-ui-protocol` + `ag-ui-strands`) for typed event streaming between the agent and display consumers.
 
-The implementation in `src/code_context_agent/agent/runner.py`:
+The implementation in `src/codeprobe/agent/runner.py`:
 
 1. The Strands agent is wrapped in `StrandsAgent` from `ag-ui-strands`, which translates Strands callbacks into typed AG-UI events
 2. `RunAgentInput` provides the standard AG-UI input format with `thread_id`, `run_id`, `messages`, and `state`

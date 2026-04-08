@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page covers common issues encountered when using code-context-agent and their solutions.
+This page covers common issues encountered when using codeprobe and their solutions.
 
 ---
 
@@ -11,7 +11,7 @@ This page covers common issues encountered when using code-context-agent and the
 Run the built-in dependency checker to see which tools are missing:
 
 ```bash
-code-context-agent check
+codeprobe check
 ```
 
 The checker verifies: **ripgrep** (`rg`), **ast-grep**, **repomix**, and **npx**.
@@ -51,21 +51,21 @@ The agent compensates for LSP failures by falling back to AST-grep and ripgrep s
         - Run the server command directly (e.g., `ty server`, `typescript-language-server --stdio`) to verify it starts.
 
     3. **Override LSP servers via environment variable**
-        - Set `CODE_CONTEXT_LSP_SERVERS` to a JSON object mapping language keys to ordered fallback chains:
+        - Set `CODEPROBE_LSP_SERVERS` to a JSON object mapping language keys to ordered fallback chains:
         ```bash
-        export CODE_CONTEXT_LSP_SERVERS='{"py": ["pyright-langserver --stdio"], "ts": ["typescript-language-server --stdio"]}'
+        export CODEPROBE_LSP_SERVERS='{"py": ["pyright-langserver --stdio"], "ts": ["typescript-language-server --stdio"]}'
         ```
 
     4. **Increase startup timeout**
         - Default: 30 seconds. Maximum: 120 seconds.
         ```bash
-        export CODE_CONTEXT_LSP_STARTUP_TIMEOUT=60
+        export CODEPROBE_LSP_STARTUP_TIMEOUT=60
         ```
 
     5. **Increase operation timeout**
         - Default: 30 seconds. Maximum: 300 seconds.
         ```bash
-        export CODE_CONTEXT_LSP_TIMEOUT=60
+        export CODEPROBE_LSP_TIMEOUT=60
         ```
 
 The default LSP fallback chains are:
@@ -88,30 +88,30 @@ Default timeouts:
 
 | Mode | Default | Env variable | Range |
 |------|---------|-------------|-------|
-| Standard | 1200s (20 min) | `CODE_CONTEXT_AGENT_MAX_DURATION` | 60--7200s |
-| Full | 3600s (60 min) | `CODE_CONTEXT_FULL_MAX_DURATION` | 300--14400s |
+| Standard | 1200s (20 min) | `CODEPROBE_AGENT_MAX_DURATION` | 60--7200s |
+| Full | 3600s (60 min) | `CODEPROBE_FULL_MAX_DURATION` | 300--14400s |
 
 **Solutions**:
 
 ```bash
 # Increase standard mode timeout to 40 minutes
-export CODE_CONTEXT_AGENT_MAX_DURATION=2400
+export CODEPROBE_AGENT_MAX_DURATION=2400
 
 # Increase full mode timeout to 2 hours
-export CODE_CONTEXT_FULL_MAX_DURATION=7200
+export CODEPROBE_FULL_MAX_DURATION=7200
 ```
 
 !!! tip
-    Run `code-context-agent index .` first. The pre-built code graph is loaded automatically during analysis, which significantly reduces the time the agent spends on structural discovery.
+    Run `codeprobe index .` first. The pre-built code graph is loaded automatically during analysis, which significantly reduces the time the agent spends on structural discovery.
 
 You can also increase the turn limits if the agent is making progress but running out of turns:
 
 ```bash
 # Standard mode (default: 1000, max: 5000)
-export CODE_CONTEXT_AGENT_MAX_TURNS=2000
+export CODEPROBE_AGENT_MAX_TURNS=2000
 
 # Full mode (default: 3000, max: 10000)
-export CODE_CONTEXT_FULL_MAX_TURNS=5000
+export CODEPROBE_FULL_MAX_TURNS=5000
 ```
 
 ---
@@ -125,7 +125,7 @@ This error only occurs in `--full` mode and is intentional. The `FailFastHook` m
 **Solutions**:
 
 1. **Fix the underlying tool issue** -- the error message identifies which tool failed and why. Common causes are missing dependencies or misconfigured LSP servers.
-2. **Run `code-context-agent check`** to identify missing external tools.
+2. **Run `codeprobe check`** to identify missing external tools.
 3. **Use standard mode** (without `--full`) if you want graceful degradation instead of fail-fast behavior.
 
 ??? info "Exempt tools (allowed to fail in full mode)"
@@ -155,14 +155,14 @@ For repositories with more than 10,000 files, static analysis tools and GitNexus
 1. **Use `--focus` to scope analysis** to a specific area of the codebase:
 
     ```bash
-    code-context-agent analyze . --focus "payments module"
+    codeprobe analyze . --focus "payments module"
     ```
 
 2. **Pre-index with `index`** so that the coordinator starts with a heuristic summary rather than running the full pipeline:
 
     ```bash
-    code-context-agent index .
-    code-context-agent analyze .
+    codeprobe index .
+    codeprobe analyze .
     ```
 
 ---
@@ -180,7 +180,7 @@ For repositories with more than 10,000 files, static analysis tools and GitNexus
 
     2. **Check region** -- the default is `us-east-1`:
         ```bash
-        export CODE_CONTEXT_REGION=us-east-1
+        export CODEPROBE_REGION=us-east-1
         ```
 
     3. **Ensure model access** -- Claude Opus 4.6 must be enabled in your Amazon Bedrock console for the configured region.
@@ -205,7 +205,7 @@ The context7 integration requires `npx` (Node.js) to be available on the system.
 - **Install Node.js** to make `npx` available.
 - **Disable context7** if you don't need library documentation lookups:
     ```bash
-    export CODE_CONTEXT_CONTEXT7_ENABLED=false
+    export CODEPROBE_CONTEXT7_ENABLED=false
     ```
 
 !!! note
@@ -215,29 +215,29 @@ The context7 integration requires `npx` (Node.js) to be available on the system.
 
 ### Visualization won't load
 
-**Symptoms**: Browser shows an empty page or an error when running `code-context-agent viz`.
+**Symptoms**: Browser shows an empty page or an error when running `codeprobe viz`.
 
 ??? info "Checklist"
 
-    1. **Ensure prior analysis or indexing** -- the `viz` command requires `.code-context/` output:
+    1. **Ensure prior analysis or indexing** -- the `viz` command requires `.codeprobe/` output:
         ```bash
-        code-context-agent index .   # Quick: builds code graph only
-        code-context-agent viz .
+        codeprobe index .   # Quick: builds code graph only
+        codeprobe viz .
         ```
 
     2. **Check that analysis artifacts exist**:
         ```bash
-        ls .code-context/heuristic_summary.json
+        ls .codeprobe/heuristic_summary.json
         ```
 
     3. **Port conflict** -- the default port is 8765. Change it if occupied:
         ```bash
-        code-context-agent viz . --port 9000
+        codeprobe viz . --port 9000
         ```
 
     4. **Prevent auto-open** -- use `--no-open` if your environment does not support browser auto-launch:
         ```bash
-        code-context-agent viz . --no-open
+        codeprobe viz . --no-open
         ```
         Then manually open the URL printed to the console.
 
@@ -250,7 +250,7 @@ The context7 integration requires `npx` (Node.js) to be available on the system.
 Debug mode disables the Rich TUI and enables verbose loguru output:
 
 ```bash
-code-context-agent analyze . --debug
+codeprobe analyze . --debug
 ```
 
 This shows detailed logs for every tool call, LSP interaction, graph operation, and hook execution.
@@ -260,13 +260,13 @@ This shows detailed logs for every tool call, LSP interaction, graph operation, 
 Use `--quiet` to suppress all TUI output and emit only structured JSON log lines:
 
 ```bash
-code-context-agent analyze . --quiet
+codeprobe analyze . --quiet
 ```
 
 Or use `--output-format json` to get the `AnalysisResult` as JSON on stdout:
 
 ```bash
-code-context-agent analyze . --output-format json
+codeprobe analyze . --output-format json
 ```
 
 ### Preflight check
@@ -274,5 +274,5 @@ code-context-agent analyze . --output-format json
 Run the full dependency check before analysis to surface issues early:
 
 ```bash
-code-context-agent check
+codeprobe check
 ```

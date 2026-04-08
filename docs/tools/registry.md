@@ -1,6 +1,6 @@
 # Multi-Repo Registry
 
-The registry tracks all analyzed repositories in a central location (`~/.code-context/registry.json`), enabling MCP clients to discover and switch between codebases.
+The registry tracks all analyzed repositories in a central location (`~/.codeprobe/registry.json`), enabling MCP clients to discover and switch between codebases.
 
 ## How It Works
 
@@ -12,7 +12,7 @@ When an analysis completes (via `start_analysis` MCP tool or the `analyze` CLI c
 | `path` | Resolved absolute path to the repository |
 | `analyzed_at` | ISO 8601 timestamp of the analysis |
 | `graph_exists` | Whether analysis artifacts were produced |
-| `artifact_count` | Number of files in `.code-context/` |
+| `artifact_count` | Number of files in `.codeprobe/` |
 
 ## MCP Integration
 
@@ -43,11 +43,11 @@ Graphs loaded from registered repos are cached in memory with a 5-minute TTL. Re
 
 ## Registry Location
 
-The registry file lives at `~/.code-context/registry.json`. It is created automatically on first analysis. The file is written atomically (write to temp file, then rename) to prevent corruption from concurrent writes.
+The registry file lives at `~/.codeprobe/registry.json`. It is created automatically on first analysis. The file is written atomically (write to temp file, then rename) to prevent corruption from concurrent writes.
 
 ## Programmatic API
 
-The `Registry` class in `code_context_agent.mcp.registry` provides:
+The `Registry` class in `codeprobe.mcp.registry` provides:
 
 | Method | Description |
 |--------|-------------|

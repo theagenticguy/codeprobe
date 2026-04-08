@@ -6,16 +6,16 @@ The `index` command builds a deterministic index of a codebase without any LLM i
 
 ```bash
 # Index the current directory
-code-context-agent index .
+codeprobe index .
 
 # Index a specific repository
-code-context-agent index /path/to/repo
+codeprobe index /path/to/repo
 
 # Custom output directory
-code-context-agent index . --output-dir ./output
+codeprobe index . --output-dir ./output
 
 # Quiet mode
-code-context-agent index . --quiet
+codeprobe index . --quiet
 ```
 
 ## Pipeline
@@ -50,16 +50,16 @@ Each step operates independently. If a tool is missing (e.g., `semgrep` not inst
 
 | Scenario | Command |
 |----------|---------|
-| Quick index for MCP queries | `code-context-agent index .` |
-| Full narrated analysis with AI | `code-context-agent analyze .` |
-| CI pipeline pre-indexing | `code-context-agent index . --quiet` |
-| Re-index after code changes | `code-context-agent index .` (overwrites existing) |
+| Quick index for MCP queries | `codeprobe index .` |
+| Full narrated analysis with AI | `codeprobe analyze .` |
+| CI pipeline pre-indexing | `codeprobe index . --quiet` |
+| Re-index after code changes | `codeprobe index .` (overwrites existing) |
 
-The `index` command produces the `.code-context/` artifact set (heuristic summary, git analysis, static scan findings, signatures, orientation). It does not generate `CONTEXT.md`, narrative bundles, or the structured `AnalysisResult`. For those artifacts, use `analyze`.
+The `index` command produces the `.codeprobe/` artifact set (heuristic summary, git analysis, static scan findings, signatures, orientation). It does not generate `CONTEXT.md`, narrative bundles, or the structured `AnalysisResult`. For those artifacts, use `analyze`.
 
 ## Output
 
-The primary output is `.code-context/heuristic_summary.json`, which summarizes all indexer steps into a compact structure:
+The primary output is `.codeprobe/heuristic_summary.json`, which summarizes all indexer steps into a compact structure:
 
 - **volume**: file count, lines, tokens, languages, frameworks
 - **health**: semgrep findings, type errors, lint violations, dead code, complexity
@@ -68,8 +68,8 @@ The primary output is `.code-context/heuristic_summary.json`, which summarizes a
 
 After indexing, you can:
 
-- Start the MCP server: `code-context-agent serve`
+- Start the MCP server: `codeprobe serve`
 - Query git evolution: `git_evolution(repo_path, analysis="hotspots")`
 - Read static findings: `static_scan_findings(repo_path)`
 - Get the summary: `heuristic_summary(repo_path)`
-- Run full analysis: `code-context-agent analyze .` (uses the index as input)
+- Run full analysis: `codeprobe analyze .` (uses the index as input)

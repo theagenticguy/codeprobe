@@ -1,6 +1,6 @@
 # Data Model Specification
 
-> Global spec documenting Pydantic models, code graph model, graph storage backends, and structured output schema in code-context-agent v7.1.0.
+> Global spec documenting Pydantic models, code graph model, graph storage backends, and structured output schema in codeprobe v7.1.0.
 > Last updated: 2026-03-22
 
 ## Purpose
@@ -157,11 +157,11 @@ GraphStorage (Protocol, runtime_checkable)
 
 ### NetworkXStorage (default)
 
-In-memory backend wrapping `CodeGraph`. Delegates all operations to the underlying `nx.MultiDiGraph`. Selected when `CODE_CONTEXT_GRAPH_BACKEND=networkx` (default).
+In-memory backend wrapping `CodeGraph`. Delegates all operations to the underlying `nx.MultiDiGraph`. Selected when `CODEPROBE_GRAPH_BACKEND=networkx` (default).
 
 ### KuzuStorage (persistent)
 
-KuzuDB-backed persistent graph storage. Selected when `CODE_CONTEXT_GRAPH_BACKEND=kuzu`. Stores the graph in a KuzuDB database directory (`<repo>/.code-context/graph.kuzu`) for persistence across sessions.
+KuzuDB-backed persistent graph storage. Selected when `CODEPROBE_GRAPH_BACKEND=kuzu`. Stores the graph in a KuzuDB database directory (`<repo>/.codeprobe/graph.kuzu`) for persistence across sessions.
 
 | Feature | Details |
 |---------|---------|
@@ -170,11 +170,11 @@ KuzuDB-backed persistent graph storage. Selected when `CODE_CONTEXT_GRAPH_BACKEN
 | NetworkX compat | `_to_networkx()` converts to `nx.MultiDiGraph` for algorithm compatibility |
 | CodeGraph compat | `to_code_graph()` converts to `CodeGraph` for existing tool integration |
 
-Backend selection is configured via `Settings.graph_backend` (`CODE_CONTEXT_GRAPH_BACKEND` env var).
+Backend selection is configured via `Settings.graph_backend` (`CODEPROBE_GRAPH_BACKEND` env var).
 
 ## Configuration Model
 
-Defined in `config.py::Settings(BaseSettings)`. Env prefix: `CODE_CONTEXT_`.
+Defined in `config.py::Settings(BaseSettings)`. Env prefix: `CODEPROBE_`.
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
@@ -197,15 +197,15 @@ Defined in `config.py::Settings(BaseSettings)`. Env prefix: `CODE_CONTEXT_`.
 
 | File | Format | Description |
 |------|--------|-------------|
-| .code-context/CONTEXT.md | Markdown | Narrated architecture overview (<=300 lines) |
-| .code-context/CONTEXT.orientation.md | Markdown | Token distribution tree |
-| .code-context/CONTEXT.signatures.md | Markdown | Compressed Tree-sitter signatures |
-| .code-context/CONTEXT.bundle.md | Markdown | Curated source code pack |
-| .code-context/code_graph.json | JSON | NetworkX node-link format graph |
-| .code-context/analysis_result.json | JSON | Serialized AnalysisResult |
-| .code-context/files.all.txt | Text | Complete file manifest |
-| .code-context/files.business.txt | Text | Ranked business logic files |
-| .code-context/structure.json | JSON | repomix JSON metadata export |
+| .codeprobe/CONTEXT.md | Markdown | Narrated architecture overview (<=300 lines) |
+| .codeprobe/CONTEXT.orientation.md | Markdown | Token distribution tree |
+| .codeprobe/CONTEXT.signatures.md | Markdown | Compressed Tree-sitter signatures |
+| .codeprobe/CONTEXT.bundle.md | Markdown | Curated source code pack |
+| .codeprobe/code_graph.json | JSON | NetworkX node-link format graph |
+| .codeprobe/analysis_result.json | JSON | Serialized AnalysisResult |
+| .codeprobe/files.all.txt | Text | Complete file manifest |
+| .codeprobe/files.business.txt | Text | Ranked business logic files |
+| .codeprobe/structure.json | JSON | repomix JSON metadata export |
 
 ## Requirements
 
@@ -294,12 +294,12 @@ Every CodeEdge MUST have a confidence field (0.0-1.0) reflecting source reliabil
 The system MUST support both NetworkX (in-memory) and KuzuDB (persistent) backends via the GraphStorage protocol.
 
 #### Scenario: Default backend
-- **WHEN** `CODE_CONTEXT_GRAPH_BACKEND` is not set or is "networkx"
+- **WHEN** `CODEPROBE_GRAPH_BACKEND` is not set or is "networkx"
 - **THEN** `NetworkXStorage` is used (in-memory, default)
 
 #### Scenario: KuzuDB backend
-- **WHEN** `CODE_CONTEXT_GRAPH_BACKEND=kuzu`
-- **THEN** `KuzuStorage` is used with database at `<repo>/.code-context/graph.kuzu`
+- **WHEN** `CODEPROBE_GRAPH_BACKEND=kuzu`
+- **THEN** `KuzuStorage` is used with database at `<repo>/.codeprobe/graph.kuzu`
 
 #### Scenario: KuzuDB Cypher queries
 - **WHEN** `execute_cypher("MATCH (n:CodeNode) RETURN n.id")` is called on KuzuStorage

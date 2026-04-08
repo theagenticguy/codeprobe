@@ -1,15 +1,15 @@
 # Architecture Specification
 
-> Global spec documenting code-context-agent v7.1.0 system architecture.
+> Global spec documenting codeprobe v7.1.0 system architecture.
 > Last updated: 2026-03-22
 
 ## Purpose
 
-Define the system architecture of code-context-agent: the component layers, execution flow, analysis modes, MCP server design, state management patterns, security boundaries, and dependency map. This spec serves as the authoritative reference for how the system is structured and how components interact.
+Define the system architecture of codeprobe: the component layers, execution flow, analysis modes, MCP server design, state management patterns, security boundaries, and dependency map. This spec serves as the authoritative reference for how the system is structured and how components interact.
 
 ## System Overview
 
-code-context-agent is a single-agent system that analyzes codebases and produces structured context documentation consumed by AI coding assistants.
+codeprobe is a single-agent system that analyzes codebases and produces structured context documentation consumed by AI coding assistants.
 
 | Layer | Component | Source | Purpose |
 |-------|-----------|--------|---------|
@@ -21,10 +21,10 @@ code-context-agent is a single-agent system that analyzes codebases and produces
 | Tools | @tool functions | `tools/` | Discovery, LSP, Graph, Git, AST, Shell, Search |
 | Indexer | Deterministic pipeline | `indexer.py` | LLM-free graph building (LSP, AST-grep, git, clones) |
 | MCP | FastMCP v3 server | `mcp/server.py` | Kickoff/poll, graph query, exploration, registry, resources |
-| Registry | Multi-repo tracker | `mcp/registry.py` | ~/.code-context/registry.json, graph caching |
+| Registry | Multi-repo tracker | `mcp/registry.py` | ~/.codeprobe/registry.json, graph caching |
 | Storage | Graph backends | `tools/graph/storage.py` | GraphStorage protocol: NetworkX (default) or KuzuDB |
 | Models | Pydantic | `models/` | FrozenModel/StrictModel base, AnalysisResult output |
-| Config | pydantic-settings | `config.py` | CODE_CONTEXT_ env prefix, cached singleton |
+| Config | pydantic-settings | `config.py` | CODEPROBE_ env prefix, cached singleton |
 | Display | Rich TUI | `consumer/` | AG-UI event consumer, phase progress, discoveries |
 | Viz | Web dashboard | `viz/` | D3.js force-directed graph, hotspots, modules, dependencies |
 
@@ -79,7 +79,7 @@ indexer.py::build_index()
   |-- Step 4: AST-grep rule packs per language -> ingest_astgrep_rule_pack()
   |-- Step 5: Git hotspots + co-changes -> ingest_git_hotspots(), ingest_git_cochanges()
   |-- Step 6: Clone detection via jscpd -> ingest_clone_results()
-  |-- Step 7: Save graph to <repo>/.code-context/code_graph.json
+  |-- Step 7: Save graph to <repo>/.codeprobe/code_graph.json
   |
   v
 Return CodeGraph
@@ -89,11 +89,11 @@ Every external tool call is graceful: if a tool is missing (rg, ast-grep, npx) t
 
 ## Multi-Repo Registry
 
-Defined in `mcp/registry.py`. Maintains a central registry at `~/.code-context/registry.json` tracking all analyzed repositories.
+Defined in `mcp/registry.py`. Maintains a central registry at `~/.codeprobe/registry.json` tracking all analyzed repositories.
 
 | Component | Details |
 |-----------|---------|
-| Registry location | `~/.code-context/registry.json` |
+| Registry location | `~/.codeprobe/registry.json` |
 | Entry model | `RepoEntry(FrozenModel)`: path, alias, analyzed_at, graph_exists, artifact_count |
 | Auto-registration | `start_analysis` MCP tool auto-registers repos on completion |
 | Graph caching | 5-minute TTL cache via `load_graph(alias)` |
@@ -121,7 +121,7 @@ The FastMCP v3 server exposes three tool types and six resource templates:
 - `query_code_graph(repo_path, algorithm, ...)` -- 13+ graph algorithms on persisted graph (including blast_radius, flows, diff_impact)
 - `explore_code_graph(repo_path, action, ...)` -- progressive disclosure exploration
 - `get_graph_stats(repo_path)` -- quick graph summary
-- `list_repos()` -- list all repos from multi-repo registry (~/.code-context/registry.json)
+- `list_repos()` -- list all repos from multi-repo registry (~/.codeprobe/registry.json)
 - `diff_impact(repo_path, changed_files, ...)` -- map git diff to impacted nodes, suggest tests
 - `execute_cypher(repo_path, query)` -- read-only Cypher queries (KuzuDB backend only)
 
@@ -146,8 +146,8 @@ The FastMCP v3 server exposes three tool types and six resource templates:
 | MCP jobs | `mcp/server.py` | Server lifetime | Module-level `_jobs: dict[str, dict]` |
 | Phase tracking | `consumer/state.py` | Analysis session | `AnalysisState` in consumer |
 | BM25 indexes | `tools/search/tools.py` | Analysis session | Module-level `_indexes: dict[str, BM25Index]` |
-| Registry | `mcp/registry.py` | Persistent (disk) | `~/.code-context/registry.json` with 5-min graph cache |
-| KuzuDB | `tools/graph/storage.py` | Persistent (disk) | `<repo>/.code-context/graph.kuzu` database directory |
+| Registry | `mcp/registry.py` | Persistent (disk) | `~/.codeprobe/registry.json` with 5-min graph cache |
+| KuzuDB | `tools/graph/storage.py` | Persistent (disk) | `<repo>/.codeprobe/graph.kuzu` database directory |
 
 ## Security Boundaries
 
@@ -157,7 +157,7 @@ The FastMCP v3 server exposes three tool types and six resource templates:
 | Git operations | Read-only subcommand whitelist (GIT_READ_ONLY frozenset) | `tools/shell_tool.py` |
 | Shell operators | Regex blocking of `;`, `&`, `|`, backticks, `$()`, redirects | `tools/shell_tool.py` |
 | Path traversal | Sensitive directory blocking (/etc, /root, /boot, /proc, /sys) | `tools/shell_tool.py` |
-| File writes | Restricted to `.code-context/` directories only | `tools/discovery.py::write_file` |
+| File writes | Restricted to `.codeprobe/` directories only | `tools/discovery.py::write_file` |
 | Input validation | `validate_repo_path`, `validate_file_path`, `validate_search_pattern` | `tools/validation.py` |
 | Output truncation | MAX_OUTPUT_SIZE = 100,000 chars per tool result | `agent/hooks.py`, `tools/shell_tool.py` |
 
@@ -201,9 +201,9 @@ The `viz` CLI command launches a local HTTP server serving a D3.js-powered web d
 | D3.js version | v7 (loaded from CDN) |
 | Views | Dashboard (stats, donut charts), Network Graph (force-directed), Hotspots (bar chart), Modules (pack layout), Dependencies (tree) |
 | API endpoints | `/api/graph` (code_graph.json), `/api/stats` (graph.describe()) |
-| Data proxy | `/data/*` routes to `.code-context/` directory with path traversal protection |
+| Data proxy | `/data/*` routes to `.codeprobe/` directory with path traversal protection |
 
-The viz server runs on `localhost:<port>` (default 8080) and auto-opens a browser. Graph data is loaded from the `.code-context/code_graph.json` artifact.
+The viz server runs on `localhost:<port>` (default 8080) and auto-opens a browser. Graph data is loaded from the `.codeprobe/code_graph.json` artifact.
 
 ## Requirements
 
@@ -259,7 +259,7 @@ The runner MUST count TEXT_MESSAGE_END events as turns and MUST check elapsed wa
 - **THEN** streaming stops, status="stopped", exceeded_limit records the limit hit
 
 ### Requirement: Security boundaries SHALL prevent unauthorized operations
-The shell tool MUST validate all commands against an allowlist before execution. File writes MUST be restricted to .code-context/ directories.
+The shell tool MUST validate all commands against an allowlist before execution. File writes MUST be restricted to .codeprobe/ directories.
 
 #### Scenario: Non-allowlisted program
 - **WHEN** `shell("curl http://example.com")` is called
@@ -271,14 +271,14 @@ The shell tool MUST validate all commands against an allowlist before execution.
 
 #### Scenario: Write outside output directory
 - **WHEN** `write_file("/etc/passwd", "content")` is called
-- **THEN** write is denied with "not within a .code-context/ directory"
+- **THEN** write is denied with "not within a .codeprobe/ directory"
 
 ### Requirement: The indexer SHALL build graphs without LLM invocations
 The `index` command MUST produce a valid code_graph.json using only deterministic tools (LSP, AST-grep, git, jscpd).
 
 #### Scenario: Index a repository
-- **WHEN** `code-context-agent index /path/to/repo` is run
-- **THEN** a code_graph.json is written to `<repo>/.code-context/` without any Bedrock API calls
+- **WHEN** `codeprobe index /path/to/repo` is run
+- **THEN** a code_graph.json is written to `<repo>/.codeprobe/` without any Bedrock API calls
 
 #### Scenario: Missing external tool
 - **WHEN** ast-grep is not installed during indexing
@@ -289,7 +289,7 @@ The `index` command MUST produce a valid code_graph.json using only deterministi
 - **THEN** the analyze command loads the existing graph and only re-analyzes changed files
 
 ### Requirement: The registry SHALL track all analyzed repositories
-The multi-repo registry MUST persist repo metadata to `~/.code-context/registry.json`.
+The multi-repo registry MUST persist repo metadata to `~/.codeprobe/registry.json`.
 
 #### Scenario: Analysis auto-registers repo
 - **WHEN** `start_analysis(repo_path)` completes successfully via MCP
@@ -300,11 +300,11 @@ The multi-repo registry MUST persist repo metadata to `~/.code-context/registry.
 - **THEN** all registered repos are returned with their metadata
 
 ### Requirement: The viz server SHALL prevent path traversal
-The `/data/*` route in the viz server MUST validate that resolved paths stay within the `.code-context/` directory.
+The `/data/*` route in the viz server MUST validate that resolved paths stay within the `.codeprobe/` directory.
 
 #### Scenario: Normal data access
 - **WHEN** `/data/code_graph.json` is requested
-- **THEN** the file is served from `<repo>/.code-context/code_graph.json`
+- **THEN** the file is served from `<repo>/.codeprobe/code_graph.json`
 
 #### Scenario: Path traversal attempt
 - **WHEN** `/data/../../etc/passwd` is requested

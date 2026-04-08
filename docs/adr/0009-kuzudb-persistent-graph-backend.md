@@ -27,7 +27,7 @@ Key design choices:
 - **NetworkX remains default** — zero-config, no extra dependencies, works exactly as before
 - **KuzuDB provides**: embedded graph database (no server), Cypher query support, on-disk persistence, and cross-session graph continuity
 - **Bidirectional conversion**: `to_networkx()` and `from_networkx()` methods allow KuzuDB-stored graphs to use NetworkX algorithms (PageRank, community detection, etc.)
-- **Opt-in via configuration**: `CODE_CONTEXT_GRAPH_BACKEND=kuzu` activates the KuzuDB backend
+- **Opt-in via configuration**: `CODEPROBE_GRAPH_BACKEND=kuzu` activates the KuzuDB backend
 - **ty type checker excluded** for `storage.py` due to imprecise kuzu stubs that produce false positives
 
 ## Consequences

@@ -1,8 +1,8 @@
-# code-context-agent
+# codeprobe
 
 **AI-powered CLI tool for automated codebase analysis and context generation.**
 
-`code-context-agent` uses Claude Opus 4.6 (via Amazon Bedrock) with 27+ analysis tools to analyze unfamiliar codebases and produce structured context documentation for AI coding assistants. It combines structural code intelligence (GitNexus), BM25 ranked search, git history analysis, static scanners (semgrep, ruff, ty, radon, vulture), and intelligent code bundling (repomix) to generate narrated markdown that helps developers and AI assistants understand a codebase's architecture and business logic.
+`codeprobe` uses Claude Opus 4.6 (via Amazon Bedrock) with 27+ analysis tools to analyze unfamiliar codebases and produce structured context documentation for AI coding assistants. It combines structural code intelligence (GitNexus), BM25 ranked search, git history analysis, static scanners (semgrep, ruff, ty, radon, vulture), and intelligent code bundling (repomix) to generate narrated markdown that helps developers and AI assistants understand a codebase's architecture and business logic.
 
 !!! warning "Autonomous Agent"
     This CLI runs a **fully autonomous AI agent loop**. The agent decides which tools to invoke, what files to read, and what shell commands to run. While shell commands are restricted to a read-only allowlist and all inputs are validated, the agent makes its own decisions within those bounds. **Review all generated output before using it in production.**
@@ -62,25 +62,25 @@ flowchart TD
 
 ```bash
 # Install
-uv tool install code-context-agent
+uv tool install codeprobe
 
 # Analyze a repository
-code-context-agent analyze /path/to/repo
+codeprobe analyze /path/to/repo
 
 # Focus on a specific area
-code-context-agent analyze . --focus "authentication system"
+codeprobe analyze . --focus "authentication system"
 
 # Verify tool dependencies
-code-context-agent check
+codeprobe check
 
 # Exhaustive analysis (no size limits, fail-fast)
-code-context-agent analyze . --full
+codeprobe analyze . --full
 
 # Quick index without LLM (fast, cheap)
-code-context-agent index .
+codeprobe index .
 
 # Interactive visualization
-code-context-agent viz .
+codeprobe viz .
 ```
 
 See the [Installation](getting-started/installation.md) and [Quick Start](getting-started/quickstart.md) guides for details.
@@ -89,7 +89,7 @@ See the [Installation](getting-started/installation.md) and [Quick Start](gettin
 
 ## Output
 
-All outputs are written to `.code-context/` (or custom `--output-dir`):
+All outputs are written to `.codeprobe/` (or custom `--output-dir`):
 
 | File | Description |
 |------|-------------|

@@ -48,7 +48,7 @@ flowchart TD
 
 **Objective**: New module that creates the 4-node Swarm with graph preloading.
 
-**Scope**: Create `src/code_context_agent/agent/swarm.py`
+**Scope**: Create `src/codeprobe/agent/swarm.py`
 
 **What to build**:
 ```python
@@ -83,7 +83,7 @@ def create_analysis_swarm(
 
 **Objective**: Adapt specialist prompts for Swarm handoff pattern.
 
-**Scope**: Modify `src/code_context_agent/agent/analysts.py`
+**Scope**: Modify `src/codeprobe/agent/analysts.py`
 
 **What to change**:
 1. Add handoff instructions to each prompt:
@@ -109,7 +109,7 @@ def create_analysis_swarm(
 
 **Objective**: HookProvider implementations for TUI and JSON output modes.
 
-**Scope**: Modify `src/code_context_agent/agent/hooks.py`
+**Scope**: Modify `src/codeprobe/agent/hooks.py`
 
 **What to add**:
 
@@ -175,7 +175,7 @@ def create_analysis_swarm(
 
 **Objective**: Replace AG-UI event streaming with Swarm execution + hook-based display.
 
-**Scope**: Rewrite `src/code_context_agent/agent/runner.py`
+**Scope**: Rewrite `src/codeprobe/agent/runner.py`
 
 **What to change**:
 1. Remove ALL AG-UI imports (`ag_ui.core`, `ag_ui_strands`, `StrandsAgent`)
@@ -202,7 +202,7 @@ def create_analysis_swarm(
 
 **Objective**: Keep `create_agent()` for backward compat (MCP server uses it), add Swarm path.
 
-**Scope**: Modify `src/code_context_agent/agent/factory.py`
+**Scope**: Modify `src/codeprobe/agent/factory.py`
 
 **What to change**:
 1. Remove sub-agent creation from `create_agent()` (the `if full_mode: create_analyst_agents()` block)
@@ -236,7 +236,7 @@ def create_analysis_swarm(
 
 **Objective**: Wire the new runner API, clean up mode handling.
 
-**Scope**: Modify `src/code_context_agent/cli.py`
+**Scope**: Modify `src/codeprobe/cli.py`
 
 **What to change**:
 1. Update `analyze` command to pass graph_path to `run_analysis()` if index exists
@@ -244,7 +244,7 @@ def create_analysis_swarm(
 3. Loguru setup: `serialize=True` for `--quiet`, suppress for Rich mode
 4. Standard mode now uses Swarm too (not just `--full`)
 
-**Success criteria**: `code-context-agent analyze /path` works with Swarm.
+**Success criteria**: `codeprobe analyze /path` works with Swarm.
 
 ---
 

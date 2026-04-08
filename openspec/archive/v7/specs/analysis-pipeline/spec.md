@@ -1,6 +1,6 @@
 # Analysis Pipeline Specification
 
-> Global spec documenting the 10-phase analysis pipeline, deterministic index mode, mode variants, and prompt architecture in code-context-agent v7.1.0.
+> Global spec documenting the 10-phase analysis pipeline, deterministic index mode, mode variants, and prompt architecture in codeprobe v7.1.0.
 > Last updated: 2026-03-22
 
 ## Purpose
@@ -130,7 +130,7 @@ analyze (full LLM pipeline, 10 phases)
   |-- Loads existing graph if present (index → analyze)
   |-- LLM-driven deep read, business logic ranking
   |-- Narrated CONTEXT.md, bundles, orientation
-  |-- Output: full .code-context/ artifact set
+  |-- Output: full .codeprobe/ artifact set
 ```
 
 The index mode covers steps equivalent to Phases 1, 3, 4, 5 (partial), and 6 of the full pipeline but without LLM steering or narration. The resulting graph can be:
@@ -211,7 +211,7 @@ The system prompt and exit gate MUST enforce output constraints.
 Incremental mode MUST load the existing graph and only re-ingest changed files.
 
 #### Scenario: Incremental analysis with existing graph
-- **WHEN** analysis runs with --since flag and .code-context/code_graph.json exists
+- **WHEN** analysis runs with --since flag and .codeprobe/code_graph.json exists
 - **THEN** the existing graph is loaded via code_graph_load and only changed files are re-ingested
 
 #### Scenario: Incremental skips Phase 1

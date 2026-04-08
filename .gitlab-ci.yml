@@ -87,7 +87,7 @@ test:
   script:
     - uv run pytest
         --junitxml=report.xml
-        --cov=src/code_context_agent
+        --cov=src/codeprobe
         --cov-report=term-missing:skip-covered
         --cov-report=xml:coverage.xml
         --cov-branch
@@ -455,7 +455,7 @@ pages:
     - if: $CI_PIPELINE_SOURCE == "web"
   environment:
     name: production
-    url: https://lalsaado.gitlab.aws.dev/code-context-agent
+    url: https://lalsaado.gitlab.aws.dev/codeprobe
 
 # =============================================================================
 # Build Package

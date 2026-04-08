@@ -2,7 +2,7 @@ schema: spec-driven
 
 context: |
   ## Project Identity
-  - **Name**: code-context-agent v7.1.0
+  - **Name**: codeprobe v7.1.0
   - **Purpose**: AI-powered CLI that analyzes codebases and produces structured context documentation for AI coding assistants
   - **License**: Apache-2.0
   - **Python**: >=3.13 (managed via mise)
@@ -22,39 +22,39 @@ context: |
                                           |-- LSP, AST-grep, git, jscpd
                                           |-- Output: code_graph.json only
 
-  FastMCP v3 Server (code-context-agent serve)
+  FastMCP v3 Server (codeprobe serve)
       |-- start_analysis / check_analysis (kickoff/poll)
       |-- query_code_graph (16 graph algorithms incl. blast_radius, flows, diff_impact)
       |-- explore_code_graph (progressive disclosure)
       |-- list_repos / diff_impact / execute_cypher
       |-- 6 resource templates (analysis artifacts)
-      |-- Multi-repo registry (~/.code-context/registry.json)
+      |-- Multi-repo registry (~/.codeprobe/registry.json)
   ```
 
   ## Key Source Locations
   | Path | Purpose |
   |------|---------|
-  | src/code_context_agent/cli.py | CLI: analyze, serve, viz, index, check commands |
-  | src/code_context_agent/config.py | Settings via pydantic-settings, CODE_CONTEXT_ prefix |
-  | src/code_context_agent/agent/factory.py | Agent creation: tools, model, hooks, context7 MCP |
-  | src/code_context_agent/agent/runner.py | Analysis runner with AG-UI event streaming |
-  | src/code_context_agent/agent/hooks.py | HookProviders: OutputQuality, ToolEfficiency, FailFast |
-  | src/code_context_agent/agent/prompts.py | Jinja2 template rendering |
-  | src/code_context_agent/mcp/server.py | FastMCP v3 server (MCP tools + resources + registry) |
-  | src/code_context_agent/tools/discovery.py | ripgrep, repomix tools |
-  | src/code_context_agent/tools/lsp/ | LSP client, session manager, tool wrappers |
-  | src/code_context_agent/tools/graph/ | CodeGraph model, CodeAnalyzer, ProgressiveExplorer, GraphStorage, frameworks |
-  | src/code_context_agent/tools/git.py | Git history analysis tools |
-  | src/code_context_agent/tools/astgrep.py | AST-grep pattern matching tools |
-  | src/code_context_agent/tools/shell_tool.py | Security-hardened shell with allowlist |
-  | src/code_context_agent/templates/ | Jinja2 system prompt (system.md.j2 + partials/ + steering/) |
-  | src/code_context_agent/models/output.py | AnalysisResult, BusinessLogicItem, ArchitecturalRisk |
-  | src/code_context_agent/models/base.py | FrozenModel (immutable), StrictModel (mutable) |
-  | src/code_context_agent/mcp/registry.py | Multi-repo registry (~/.code-context/registry.json) |
-  | src/code_context_agent/indexer.py | Deterministic index pipeline (LLM-free graph building) |
-  | src/code_context_agent/tools/search/ | BM25 ranked text search (BM25Index, bm25_search tool) |
-  | src/code_context_agent/viz/ | D3.js web visualization (graph, hotspots, modules, dashboard) |
-  | src/code_context_agent/consumer/ | AG-UI event consumers: RichEventConsumer, QuietConsumer |
+  | src/codeprobe/cli.py | CLI: analyze, serve, viz, index, check commands |
+  | src/codeprobe/config.py | Settings via pydantic-settings, CODEPROBE_ prefix |
+  | src/codeprobe/agent/factory.py | Agent creation: tools, model, hooks, context7 MCP |
+  | src/codeprobe/agent/runner.py | Analysis runner with AG-UI event streaming |
+  | src/codeprobe/agent/hooks.py | HookProviders: OutputQuality, ToolEfficiency, FailFast |
+  | src/codeprobe/agent/prompts.py | Jinja2 template rendering |
+  | src/codeprobe/mcp/server.py | FastMCP v3 server (MCP tools + resources + registry) |
+  | src/codeprobe/tools/discovery.py | ripgrep, repomix tools |
+  | src/codeprobe/tools/lsp/ | LSP client, session manager, tool wrappers |
+  | src/codeprobe/tools/graph/ | CodeGraph model, CodeAnalyzer, ProgressiveExplorer, GraphStorage, frameworks |
+  | src/codeprobe/tools/git.py | Git history analysis tools |
+  | src/codeprobe/tools/astgrep.py | AST-grep pattern matching tools |
+  | src/codeprobe/tools/shell_tool.py | Security-hardened shell with allowlist |
+  | src/codeprobe/templates/ | Jinja2 system prompt (system.md.j2 + partials/ + steering/) |
+  | src/codeprobe/models/output.py | AnalysisResult, BusinessLogicItem, ArchitecturalRisk |
+  | src/codeprobe/models/base.py | FrozenModel (immutable), StrictModel (mutable) |
+  | src/codeprobe/mcp/registry.py | Multi-repo registry (~/.codeprobe/registry.json) |
+  | src/codeprobe/indexer.py | Deterministic index pipeline (LLM-free graph building) |
+  | src/codeprobe/tools/search/ | BM25 ranked text search (BM25Index, bm25_search tool) |
+  | src/codeprobe/viz/ | D3.js web visualization (graph, hotspots, modules, dashboard) |
+  | src/codeprobe/consumer/ | AG-UI event consumers: RichEventConsumer, QuietConsumer |
 
   ## Tool Categories (47+)
   - **Discovery** (11): create_file_manifest, repomix_*, rg_search, read_file_bounded, write_file, write_file_list

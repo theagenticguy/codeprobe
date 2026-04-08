@@ -1,3 +1,3 @@
 # Blog
 
-Updates, release notes, and guides for code-context-agent.
+Updates, release notes, and guides for codeprobe.

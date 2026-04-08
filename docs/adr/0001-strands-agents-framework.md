@@ -6,7 +6,7 @@
 
 ## Context
 
-code-context-agent requires an agent framework that supports:
+codeprobe requires an agent framework that supports:
 
 - Bedrock-native model invocation (Claude Opus 4.6 via `global.anthropic.claude-opus-4-6-v1`)
 - Tool-calling with 40+ tools across discovery, LSP, graph, git, AST, and shell categories
@@ -24,7 +24,7 @@ Alternatives considered:
 
 Use `strands-agents` (with `strands-agents-tools` for the `graph` orchestration tool) as the agent framework.
 
-The agent is created in `src/code_context_agent/agent/factory.py` via `create_agent()`, which configures:
+The agent is created in `src/codeprobe/agent/factory.py` via `create_agent()`, which configures:
 
 - `BedrockModel` with adaptive thinking and 1M context window (`anthropic_beta: context-1m-2025-08-07`)
 - `structured_output_model=AnalysisResult` for Pydantic-validated output

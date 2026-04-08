@@ -7,13 +7,13 @@ header:
   last-updated: "2026-04-06"
   last-reviewed: "2026-04-06"
   commit-hash: ""
-  project-url: "https://github.com/theagenticguy/code-context-agent"
-  changelog: "https://github.com/theagenticguy/code-context-agent/blob/main/CHANGELOG.md"
-  license: "https://github.com/theagenticguy/code-context-agent/blob/main/LICENSE"
+  project-url: "https://github.com/theagenticguy/codeprobe"
+  changelog: "https://github.com/theagenticguy/codeprobe/blob/main/CHANGELOG.md"
+  license: "https://github.com/theagenticguy/codeprobe/blob/main/LICENSE"
 
 project-lifecycle:
   status: "active"
-  roadmap: "https://github.com/theagenticguy/code-context-agent/issues"
+  roadmap: "https://github.com/theagenticguy/codeprobe/issues"
   bug-fixes-only: false
   core-maintainers:
     - github: "theagenticguy"
@@ -26,13 +26,13 @@ contribution-policy:
       action: "allowed"
       path:
         - ".github/dependabot.yml"
-  contributing-policy: "https://github.com/theagenticguy/code-context-agent/blob/main/CONTRIBUTING.md"
+  contributing-policy: "https://github.com/theagenticguy/codeprobe/blob/main/CONTRIBUTING.md"
 
 documentation:
-  - "https://github.com/theagenticguy/code-context-agent/blob/main/README.md"
+  - "https://github.com/theagenticguy/codeprobe/blob/main/README.md"
 
 distribution-points:
-  - "https://github.com/theagenticguy/code-context-agent"
+  - "https://github.com/theagenticguy/codeprobe"
 
 security-contacts:
   - type: "email"
@@ -40,16 +40,16 @@ security-contacts:
 
 vulnerability-reporting:
   accepts-vulnerability-reports: true
-  security-policy: "https://github.com/theagenticguy/code-context-agent/blob/main/SECURITY.md"
+  security-policy: "https://github.com/theagenticguy/codeprobe/blob/main/SECURITY.md"
   bug-bounty-available: false
   comment: "Please report vulnerabilities via GitHub Security Advisories."
 
 dependencies:
   third-party-packages: true
   dependencies-lists:
-    - "https://github.com/theagenticguy/code-context-agent/blob/main/uv.lock"
+    - "https://github.com/theagenticguy/codeprobe/blob/main/uv.lock"
   sbom:
     - sbom-created: true
-      sbom-url: "https://github.com/theagenticguy/code-context-agent/actions/workflows/security.yml"
+      sbom-url: "https://github.com/theagenticguy/codeprobe/actions/workflows/security.yml"
   env-dependencies-policy:
-    policy-url: "https://github.com/theagenticguy/code-context-agent/blob/main/.github/dependabot.yml"
+    policy-url: "https://github.com/theagenticguy/codeprobe/blob/main/.github/dependabot.yml"

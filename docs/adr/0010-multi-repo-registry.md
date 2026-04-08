@@ -6,7 +6,7 @@
 
 ## Context
 
-The MCP server (`code-context-agent serve`) could only serve one repository at a time. The repo path was either passed as an argument or inferred from the working directory. This forced users to run separate MCP server instances for each repo, which is impractical when AI coding assistants work across multiple repositories simultaneously (e.g., a service and its shared library, or a frontend and backend pair).
+The MCP server (`codeprobe serve`) could only serve one repository at a time. The repo path was either passed as an argument or inferred from the working directory. This forced users to run separate MCP server instances for each repo, which is impractical when AI coding assistants work across multiple repositories simultaneously (e.g., a service and its shared library, or a frontend and backend pair).
 
 Alternatives considered:
 
@@ -16,15 +16,15 @@ Alternatives considered:
 
 ## Decision
 
-Implement a JSON file registry at `~/.code-context/registry.json` that tracks analyzed repositories with alias-based addressing.
+Implement a JSON file registry at `~/.codeprobe/registry.json` that tracks analyzed repositories with alias-based addressing.
 
 Key design choices:
 
-- **JSON file storage** at a well-known path (`~/.code-context/registry.json`) — human-readable, easy to debug, no dependencies
+- **JSON file storage** at a well-known path (`~/.codeprobe/registry.json`) — human-readable, easy to debug, no dependencies
 - **Atomic writes** via tempfile + rename to prevent corruption if the process is interrupted mid-write
 - **Alias-based addressing**: Each repo gets a short alias (derived from its directory name) for use in MCP tool calls instead of full paths
 - **Lazy graph loading** with a 5-minute TTL cache — graphs are loaded from disk only when a tool references that repo, and cached to avoid repeated disk reads
-- **Auto-registration**: Running `code-context-agent analyze /path/to/repo` automatically registers the repo in the registry after successful analysis
+- **Auto-registration**: Running `codeprobe analyze /path/to/repo` automatically registers the repo in the registry after successful analysis
 
 ## Consequences
 

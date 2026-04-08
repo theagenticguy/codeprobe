@@ -38,9 +38,9 @@ graph TD
         T1["Team A (swarm)"]
         T2["Team B (swarm)"]
         TN["Team N (swarm)"]
-        TR1[".code-context/tmp/teams/team-a/findings.md"]
-        TR2[".code-context/tmp/teams/team-b/findings.md"]
-        TRN[".code-context/tmp/teams/team-n/findings.md"]
+        TR1[".codeprobe/tmp/teams/team-a/findings.md"]
+        TR2[".codeprobe/tmp/teams/team-b/findings.md"]
+        TRN[".codeprobe/tmp/teams/team-n/findings.md"]
     end
 
     subgraph "Phase 4 — Consolidation (~1-2 min)"
@@ -81,7 +81,7 @@ graph TD
 
 Run every tool that requires zero LLM inference. These tools operate on
 Tree-sitter parsing, graph algorithms, static analysis, and git archaeology.
-All outputs land in `.code-context/` as structured JSON or markdown artifacts.
+All outputs land in `.codeprobe/` as structured JSON or markdown artifacts.
 
 ### Indexer pipeline (`indexer.py`, 16 steps):
 
@@ -249,7 +249,7 @@ run in parallel via `ConcurrentToolExecutor`.
 
 ```mermaid
 graph TD
-    subgraph ".code-context/"
+    subgraph ".codeprobe/"
         HEUR["heuristic_summary.json"]
         SIG["CONTEXT.signatures.md"]
         ORI["CONTEXT.orientation.md"]
@@ -343,7 +343,7 @@ Each `BUNDLE.{area}.md` follows a consistent structure:
 ### Output layout:
 
 ```
-.code-context/
+.codeprobe/
   CONTEXT.md                    # Executive summary + cross-cutting narrative
   heuristic_summary.json        # Phase 1 bridge artifact
   CONTEXT.signatures.md         # Compressed source (repomix)

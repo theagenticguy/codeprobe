@@ -1,6 +1,6 @@
 # Security
 
-code-context-agent runs a fully autonomous AI agent loop with filesystem access. Security is enforced through multiple layers: tool-level validation, shell hardening, CI scanning, and supply chain controls.
+codeprobe runs a fully autonomous AI agent loop with filesystem access. Security is enforced through multiple layers: tool-level validation, shell hardening, CI scanning, and supply chain controls.
 
 ## Shell Tool Hardening
 
@@ -11,7 +11,7 @@ The `shell` tool is the primary attack surface. It enforces a program allowlist 
 
 ## Input Validation
 
-All tool inputs pass through validation functions in `src/code_context_agent/tools/validation.py`:
+All tool inputs pass through validation functions in `src/codeprobe/tools/validation.py`:
 
 ### `validate_repo_path`
 

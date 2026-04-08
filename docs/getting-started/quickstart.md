@@ -4,43 +4,43 @@
 
 ```bash
 # Analyze current directory
-code-context-agent analyze .
+codeprobe analyze .
 
 # Analyze specific repository
-code-context-agent analyze /path/to/repo
+codeprobe analyze /path/to/repo
 
 # Focus on specific area
-code-context-agent analyze . --focus "authentication system"
+codeprobe analyze . --focus "authentication system"
 
 # GitHub issue-focused analysis
-code-context-agent analyze . --issue "gh:1694"
+codeprobe analyze . --issue "gh:1694"
 
 # Custom output directory
-code-context-agent analyze . --output-dir ./analysis
+codeprobe analyze . --output-dir ./analysis
 
 # Only analyze changes since a git ref
-code-context-agent analyze . --since "HEAD~5"
+codeprobe analyze . --since "HEAD~5"
 
 # JSON output format (for programmatic consumption)
-code-context-agent analyze . --output-format json
+codeprobe analyze . --output-format json
 
 # Quiet mode (suppress Rich TUI)
-code-context-agent analyze . --quiet
+codeprobe analyze . --quiet
 
 # Debug mode (verbose logging)
-code-context-agent analyze . --debug
+codeprobe analyze . --debug
 
 # Exhaustive analysis (no size limits, all algorithms)
-code-context-agent analyze . --full
+codeprobe analyze . --full
 
 # Compute a change verdict for a PR (no LLM, <60s)
-code-context-agent verdict --base main --exit-code
+codeprobe verdict --base main --exit-code
 
 # Generate CI/CD workflow files for automated verdicts
-code-context-agent ci-init . --provider github
+codeprobe ci-init . --provider github
 
 # Verify external tool dependencies
-code-context-agent check
+codeprobe check
 ```
 
 The agent automatically determines analysis depth based on repository size and complexity. Use `--full` for exhaustive analysis with no size limits.
@@ -56,11 +56,11 @@ The agent automatically determines analysis depth based on repository size and c
 2. **Coordinator agent** -- Reads the heuristic summary and plans parallel teams
 3. **Team dispatch** -- Specialist Swarm teams investigate in parallel using GitNexus, ripgrep, repomix, and git tools
 4. **Consolidation** -- Coordinator cross-references team findings
-5. **Bundle writing** -- Narrated bundles written to `.code-context/`
+5. **Bundle writing** -- Narrated bundles written to `.codeprobe/`
 
 ## Output Files
 
-All outputs land in `.code-context/` (or your custom `--output-dir`):
+All outputs land in `.codeprobe/` (or your custom `--output-dir`):
 
 | File | Description |
 |------|-------------|
@@ -77,11 +77,11 @@ All outputs land in `.code-context/` (or your custom `--output-dir`):
 
 ## Using the Output
 
-The `.code-context/` directory is designed for consumption by AI coding assistants. Point your assistant at `CONTEXT.md` as the entry point:
+The `.codeprobe/` directory is designed for consumption by AI coding assistants. Point your assistant at `CONTEXT.md` as the entry point:
 
 ```bash
 # Example: feed context to another agent
-cat .code-context/CONTEXT.md | your-ai-assistant
+cat .codeprobe/CONTEXT.md | your-ai-assistant
 ```
 
 The narrated context includes architecture diagrams, ranked file tables, risk assessments, and business logic summaries -- all formatted for machine parsing (tables over prose, typed schemas, bounded diagrams).
@@ -92,10 +92,10 @@ For a fast, deterministic index without AI narration:
 
 ```bash
 # Build the index deterministically
-code-context-agent index .
+codeprobe index .
 
 # Then expose it via MCP
-code-context-agent serve
+codeprobe serve
 ```
 
 See the [Deterministic Indexer documentation](../tools/indexer.md) for details.
@@ -107,13 +107,13 @@ After analysis, you can expose the results to coding agents via MCP:
 === "stdio (Claude Code / Claude Desktop)"
 
     ```bash
-    code-context-agent serve
+    codeprobe serve
     ```
 
 === "HTTP (networked access)"
 
     ```bash
-    code-context-agent serve --transport http --port 8000
+    codeprobe serve --transport http --port 8000
     ```
 
 The MCP server provides tools for kicking off analyses (`start_analysis`, `check_analysis`), git evolution data (`git_evolution`), static scan findings (`static_scan_findings`), heuristic summaries (`heuristic_summary`), change verdicts (`change_verdict`), review classification (`review_classification`), risk trends (`risk_trend`), consistency checks (`consistency_check`), cross-repo impact (`cross_repo_impact`), and multi-repo discovery (`list_repos`). It also exposes analysis artifacts as MCP resources.

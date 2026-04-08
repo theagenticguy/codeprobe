@@ -11,7 +11,7 @@
 
 **Do not open a public issue for security vulnerabilities.**
 
-To report a vulnerability, use [GitHub Security Advisories](https://github.com/theagenticguy/code-context-agent/security/advisories/new) to privately disclose the issue.
+To report a vulnerability, use [GitHub Security Advisories](https://github.com/theagenticguy/codeprobe/security/advisories/new) to privately disclose the issue.
 
 You can expect:
 
@@ -21,7 +21,7 @@ You can expect:
 
 ## Security Model
 
-code-context-agent runs locally and executes shell commands (`rg`, `ast-grep`, `repomix`, LSP servers) against the target repository. It does not:
+codeprobe runs locally and executes shell commands (`rg`, `ast-grep`, `repomix`, LSP servers) against the target repository. It does not:
 
 - Send source code to external services (Bedrock API calls contain prompts and tool results, not raw files)
 - Write to the analyzed repository (read-only analysis)
