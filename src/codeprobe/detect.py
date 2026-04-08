@@ -402,4 +402,4 @@ def _infer_language_from_dir(dir_path: Path) -> str:
     if not lang_counts:
         return "unknown"
 
-    return max(lang_counts, key=lang_counts.get)  # type: ignore[arg-type]
+    return max(lang_counts, key=lambda k: lang_counts[k])
