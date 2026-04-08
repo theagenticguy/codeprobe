@@ -91,6 +91,94 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
     "gitnexus": ScannerSpec(
         "gitnexus", "codeprobe.scanners.gitnexus", frozenset(), frozenset(), False, False, "gitnexus", "graph"
     ),
+    # TypeScript / JavaScript
+    "biome": ScannerSpec(
+        "biome",
+        "codeprobe.scanners.biome",
+        frozenset({"typescript"}),
+        frozenset(),
+        True,
+        False,
+        "npx @biomejs/biome",
+        "lint",
+    ),
+    "tsc": ScannerSpec(
+        "tsc",
+        "codeprobe.scanners.tsc",
+        frozenset({"typescript"}),
+        frozenset(),
+        False,
+        False,
+        "npx tsc",
+        "typecheck",
+    ),
+    # IaC
+    "checkov": ScannerSpec(
+        "checkov",
+        "codeprobe.scanners.checkov",
+        frozenset(),
+        frozenset({"terraform", "cloudformation", "docker", "kubernetes"}),
+        False,
+        True,
+        "checkov",
+        "sast",
+    ),
+    "tflint": ScannerSpec(
+        "tflint",
+        "codeprobe.scanners.tflint",
+        frozenset(),
+        frozenset({"terraform"}),
+        False,
+        True,
+        "tflint",
+        "lint",
+    ),
+    "hadolint": ScannerSpec(
+        "hadolint",
+        "codeprobe.scanners.hadolint",
+        frozenset(),
+        frozenset({"docker"}),
+        False,
+        True,
+        "hadolint",
+        "lint",
+    ),
+    "trivy": ScannerSpec(
+        "trivy",
+        "codeprobe.scanners.trivy",
+        frozenset(),
+        frozenset({"terraform", "docker", "kubernetes"}),
+        False,
+        True,
+        "trivy",
+        "sast",
+    ),
+    # Dependency scanners
+    "grype": ScannerSpec("grype", "codeprobe.scanners.grype", frozenset(), frozenset(), False, True, "grype", "deps"),
+    "pip_audit": ScannerSpec(
+        "pip_audit",
+        "codeprobe.scanners.pip_audit",
+        frozenset({"python"}),
+        frozenset(),
+        False,
+        False,
+        "uvx pip-audit",
+        "deps",
+    ),
+    "npm_audit": ScannerSpec(
+        "npm_audit",
+        "codeprobe.scanners.npm_audit",
+        frozenset({"typescript"}),
+        frozenset(),
+        False,
+        False,
+        "npm",
+        "deps",
+    ),
+    # Malware
+    "clamav": ScannerSpec(
+        "clamav", "codeprobe.scanners.clamav", frozenset(), frozenset(), False, False, "clamscan", "sast"
+    ),
 }
 
 
