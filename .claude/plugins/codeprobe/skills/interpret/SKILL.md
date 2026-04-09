@@ -5,206 +5,100 @@ description: "Interpret codeprobe scan results and produce a structured report. 
 
 # Interpret Codeprobe Scan Results
 
-Analyze `.codeprobe/scan.sarif` (merged SARIF v2.1.0) and produce a structured findings report with risk hotspots and prioritized remediation actions.
+Analyze `.codeprobe/scan.sarif` (merged SARIF v2.1.0) and produce a layered findings report. The report uses progressive disclosure: static dashboard first, then source-level explanations, then graph-informed execution flow analysis, then remediation code.
 
 ## Data Sources
 
-### Primary: `.codeprobe/scan.sarif`
+Read `.codeprobe/scan.sarif` (required), then check for supplementary data:
+- `.codeprobe/heuristic_summary.json` -- enriched index metrics (volume, health, git, complexity, gitnexus)
+- `.codeprobe/git_hotspots.json` -- git churn data for hotspot cross-referencing
+- GitNexus MCP tools -- structural context (blast radius, execution flows, communities)
 
-The merged SARIF file contains one `run` per scanner tool. Each run has:
-- `tool.driver.name` -- scanner name (ruff, ty, semgrep, bandit, betterleaks, osv, vulture, radon, gitnexus)
-- `tool.driver.rules[]` -- rule definitions with descriptions
-- `results[]` -- individual findings, each with:
-  - `ruleId` -- rule identifier (e.g., `E501`, `B101`, `python.lang.security.audit.dangerous-eval`)
-  - `level` -- severity: `error`, `warning`, `note`, `none`
-  - `message.text` -- human-readable description
-  - `locations[].physicalLocation.artifactLocation.uri` -- file path
-  - `locations[].physicalLocation.region.startLine` -- line number
-
-### Secondary: `.codeprobe/heuristic_summary.json`
-
-If the index has been run (`codeprobe index .`), this file provides enriched context:
-
-```json
-{
-  "volume": { "total_files": 113, "total_lines": 12500, "languages": {"py": 85, "ts": 28} },
-  "health": {
-    "semgrep_findings": {"critical": 0, "high": 2, "medium": 5, "low": 3, "info": 1},
-    "owasp_findings": {"injection": 1, "auth": 0},
-    "type_errors": 12,
-    "lint_violations": 45,
-    "dead_code_symbols": 8,
-    "avg_cyclomatic_complexity": 4.2
-  },
-  "git": {
-    "total_commits_analyzed": 342,
-    "active_contributors": 5,
-    "most_coupled_pairs": ["src/auth.py <-> src/middleware.py"]
-  },
-  "complexity": {
-    "top_complex_functions": [
-      {"name": "process_request", "file": "src/handler.py", "lines": "42-120", "complexity": 15}
-    ],
-    "bus_factor_risks": ["src/core/ (1 contributor, 12 files)"]
-  },
-  "gitnexus": {
-    "indexed": true,
-    "repo_name": "my-repo",
-    "community_count": 8,
-    "process_count": 15,
-    "symbol_count": 450,
-    "top_communities": [{"name": "auth", "symbols": 45, "cohesion": 0.82}]
-  }
-}
-```
-
-### Optional: GitNexus MCP Tools
-
-If GitNexus MCP is available, use it for structural context:
-
-- `mcp__gitnexus__context` -- Get codebase overview and check index freshness
-- `mcp__gitnexus__impact` -- Assess blast radius for files with many findings (helps prioritize which findings to fix first based on how many dependents are affected)
-- `mcp__gitnexus__query` -- Find execution flows related to files with findings
-
-### Optional: `.codeprobe/git_hotspots.json`
-
-Cross-reference findings with git churn data. Files with both high churn AND many findings are risk hotspots.
-
-```json
-{
-  "hotspots": [
-    {"path": "src/handler.py", "commits": 45, "percentage": 22.5}
-  ],
-  "total_commits_analyzed": 200
-}
-```
+For schema details, field descriptions, and GitNexus query scenarios, consult **`references/data-sources.md`**.
 
 ## Analysis Procedure
 
-### 1. Read SARIF File
+### 1. Parse SARIF and Count Findings
 
-Read `.codeprobe/scan.sarif` and parse the JSON. Count findings by:
-- **Tool**: Group results by `run.tool.driver.name`
-- **Severity**: Count `error`, `warning`, `note` per tool
-- **Category**: Map tools to categories using the scanner catalog:
-  - lint: ruff
-  - typecheck: ty
-  - sast: semgrep, bandit
-  - secrets: betterleaks
-  - deps: osv
-  - complexity: radon
-  - dead-code: vulture
-  - graph: gitnexus
+Read `.codeprobe/scan.sarif`. Count findings grouped by:
+- **Tool**: `run.tool.driver.name`
+- **Severity**: `error`, `warning`, `note` per tool
+- **Category**: lint (ruff), typecheck (ty), sast (semgrep, bandit), secrets (betterleaks), deps (osv), complexity (radon), dead-code (vulture), graph (gitnexus)
 
 ### 2. Read Supplementary Data
 
-If `.codeprobe/heuristic_summary.json` exists, read it for:
-- Volume context (repo size, languages, frameworks)
-- Pre-computed health metrics
-- Git history signals (hotspots, coupling, bus factor)
-- Complexity data (top complex functions)
-- GitNexus structural metadata (communities, processes)
+If `.codeprobe/heuristic_summary.json` exists, read for volume context, pre-computed health metrics, git signals, complexity rankings, and GitNexus structural metadata.
 
-If `.codeprobe/git_hotspots.json` exists, read it for churn data.
+If `.codeprobe/git_hotspots.json` exists, read for churn data. Files appearing in both SARIF results AND git hotspots are **risk hotspots** (high churn + many findings = high regression risk).
 
-### 3. Cross-Reference Findings with Hotspots
-
-For each file that appears in both SARIF results AND git hotspots:
-- Flag as a **risk hotspot** (high churn + many findings = high risk of regression)
-- These files should be prioritized for remediation
-
-### 4. Identify Critical Findings
+### 3. Identify Critical Findings
 
 Select the top 10 most critical findings, prioritized by:
 1. `error` level findings (always included)
-2. Security findings from semgrep/bandit (SAST category)
+2. Security findings from semgrep/bandit (SAST)
 3. Secrets findings from betterleaks
 4. Dependency vulnerabilities from osv
 5. Type errors from ty
 6. High-complexity functions (radon complexity > 10)
 
-### 5. Generate Structural Context (if GitNexus available)
+### 4. Generate Structural Context (if GitNexus available)
 
-For files with the most findings, check their blast radius:
-- Use `mcp__gitnexus__impact` with `direction: "upstream"` to see how many other symbols depend on the file
-- A file with 5 findings AND 30 upstream dependents is far more critical than a file with 5 findings and 0 dependents
+For files with the most findings, check blast radius using `mcp__gitnexus__impact` with `direction: "upstream"`. A file with 5 findings AND 30 upstream dependents is far more critical than one with 5 findings and 0 dependents.
 
-## Report Format
+## Report Format — Progressive Disclosure
 
-Generate this structured markdown report:
+The report has four depth layers. A static tool can produce Layer 1. Only an agentic AI can produce Layers 2-4 because they require reading source code, querying the knowledge graph, and synthesizing narrative.
 
-### Executive Summary
+For all layer templates, examples, and output format, consult **`references/report-templates.md`**.
 
-2-3 sentences covering:
-- Total finding count and severity breakdown
-- Most concerning category (security, type safety, complexity, etc.)
-- Overall code health assessment (healthy, needs attention, critical)
+### Layer Gating Rules
 
-### Findings Dashboard
+| Layer | Name | Always Produce? | What the Agent Does |
+|---|---|---|---|
+| 1 | Dashboard | Yes | Count findings, build tables, cross-reference hotspots |
+| 2 | Deep Finding Analysis | Yes | Read source at each critical finding location, explain what the code does, why it was flagged, what breaks |
+| 3 | Execution Flow Risk | When GitNexus available + security/complexity/type findings | Query graph for execution flows, trace call chains from entry points to vulnerable code, compute severity amplifiers |
+| 4 | Remediation Previews | When user asks, or proactively for error-level security findings | Read full function, draft minimal before/after fix, check caller impact via graph |
 
-```
-| Tool         | Category   | Errors | Warnings | Notes | Total |
-|-------------|------------|--------|----------|-------|-------|
-| ruff        | lint       |      2 |       15 |     8 |    25 |
-| ty          | typecheck  |      5 |        3 |     0 |     8 |
-| semgrep     | sast       |      0 |        2 |     1 |     3 |
-| bandit      | sast       |      1 |        4 |     0 |     5 |
-| betterleaks | secrets    |      0 |        0 |     0 |     0 |
-| osv         | deps       |      0 |        1 |     0 |     1 |
-| vulture     | dead-code  |      0 |        0 |     3 |     3 |
-| radon       | complexity |      0 |        2 |     5 |     7 |
-| **Total**   |            |  **8** |   **27** | **17**| **52**|
-```
+### Layer Descriptions
 
-### Critical Findings
+**Layer 1 — Dashboard**: Executive summary, findings table by tool/category/severity, risk hotspots table. This is the "at a glance" view.
 
-List the top 10 most severe findings:
+**Layer 2 — Deep Finding Analysis**: For each critical finding, **read the actual source file** at the reported line (~10 lines of context). Explain: (1) what the code does, (2) why the scanner flagged it, (3) what could go wrong — concrete consequence, not abstract risk. This is what separates an agent from a SARIF pretty-printer.
 
-```
-1. [ERROR] semgrep: SQL injection risk
-   File: src/db/queries.py:42
-   Rule: python.lang.security.audit.formatted-sql-query
-   Impact: User input flows directly into SQL query string
+**Layer 3 — Execution Flow Risk**: For the riskiest findings, trace execution flows via GitNexus. Show which entry points reach the vulnerable code, the call chain from entry to finding, blast radius of upstream dependents, and a severity amplifier based on whether the path is public-facing or internal. Skip for low-severity lint issues.
 
-2. [ERROR] ty: Type mismatch in return value
-   File: src/api/handlers.py:88
-   Rule: invalid-return-type
-   Impact: Function declares str return but returns None on error path
-```
+**Layer 4 — Remediation Previews**: For highest-priority findings with clear mechanical fixes, draft before/after code. If the fix changes a function signature, check `mcp__gitnexus__impact` to identify callers needing updates. Skip for architectural issues (complexity reduction) — describe the decomposition strategy instead.
 
-### Risk Hotspots
+### Semantic Observations (Opportunistic)
 
-Files that have BOTH high git churn AND multiple findings:
+While reading code in Layers 2-3, watch for patterns no scanner can detect:
 
-```
-| File | Churn Rank | Findings | Categories | Blast Radius |
-|------|-----------|----------|------------|-------------|
-| src/handler.py | #1 (45 commits) | 12 | lint, type, complexity | 30 dependents |
-| src/auth.py | #3 (28 commits) | 8 | sast, lint | 22 dependents |
-```
+- **Impedance mismatch** — incompatible assumptions at module boundaries (type narrowing, serialization format, null handling, unit disagreements). Graph community edges are hotspots.
+- **Implicit invariants** — unchecked assumptions (non-empty lists, sorted input, initialized state). High fan-in functions are highest-value targets — more callers = more chances for violated assumptions.
+- **Business logic vs. infrastructure** — classify code at each finding location. Adjust priority: a warning in core billing logic outranks an error in a dev utility. Structural signals: high fan-in (core domain), high fan-out (orchestrator), decision density (business rules).
 
-### Recommended Actions
+Do not force this on every finding. Apply when code reading naturally reveals these patterns. For detection strategies, caller audit templates, and severity adjustment guidance, consult **`references/semantic-analysis.md`**.
 
-Prioritized remediation list, ordered by impact:
+### Closing
 
-```
-1. **Fix SQL injection in src/db/queries.py:42** [SECURITY]
-   Use parameterized queries instead of string formatting.
-   Blast radius: 30 upstream dependents affected.
+After all layers, close with a prioritized punch list of recommended actions, ordered by:
+1. Security findings on reachable execution flows (Layer 3 informed)
+2. Type/correctness errors in high-blast-radius code (Layer 2 + graph)
+3. Complexity hotspots with high churn (Layer 1 cross-reference)
+4. Dead code and style cleanup (Layer 1 only)
 
-2. **Add type annotations to src/api/handlers.py** [TYPE SAFETY]
-   5 type errors in this file. High churn (28 commits) means this will keep breaking.
+Each action should reference which layer provided the evidence.
 
-3. **Reduce complexity in process_request (CC=15)** [MAINTAINABILITY]
-   Extract helper functions for the 3 nested conditional branches.
+## Reference Files
 
-4. **Remove 8 dead code symbols** [CLEANUP]
-   Run: uv run codeprobe scan . --scanners vulture
-```
+- **`references/data-sources.md`** -- SARIF schema, heuristic_summary.json schema, git_hotspots.json schema, GitNexus MCP tool reference and query scenarios
+- **`references/report-templates.md`** -- Output templates for all four layers with examples and "when to skip" guidance
+- **`references/semantic-analysis.md`** -- Impedance mismatch detection, implicit invariant analysis, business logic classification with caller audit templates and severity adjustment
 
-## Reference Models
+## Pydantic Output Models
 
-The report structure aligns with codeprobe's Pydantic output models in `src/codeprobe/models/output.py`:
+The report structure aligns with models in `src/codeprobe/models/output.py`:
 
 - `RiskProfile` -- overall risk level with per-area profiles
 - `AreaRiskProfile` -- per-area risk with blast_radius, churn_rank, complexity_score, review_recommendation
