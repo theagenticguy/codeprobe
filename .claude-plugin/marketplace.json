@@ -1,0 +1,28 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "codeprobe",
+  "description": "Config-driven multi-language static analysis with SARIF output for CI/CD pipelines and AI coding assistants",
+  "owner": {
+    "name": "Laith Al-Saadoon"
+  },
+  "plugins": [
+    {
+      "name": "codeprobe",
+      "description": "19 static analysis scanners with SARIF v2.1.0 output, auto-detection, and AI-powered interpretation",
+      "source": "./.claude/plugins/codeprobe",
+      "version": "1.0.0",
+      "author": {
+        "name": "Laith Al-Saadoon"
+      },
+      "category": "security",
+      "keywords": [
+        "static-analysis",
+        "sarif",
+        "scanner",
+        "linting",
+        "security",
+        "codeprobe"
+      ]
+    }
+  ]
+}
