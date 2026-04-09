@@ -139,16 +139,6 @@ run = "syft . -o cyclonedx-json=sbom.cdx.json -o spdx-json=sbom.spdx.json"
 description = "Run all security scans and produce a unified JSON report"
 run = "uv run python scripts/security_report.py --output security-report.json"
 
-# --- Docs ---
-
-[tasks."docs:serve"]
-description = "Serve documentation site with live reload"
-run = "uv run mkdocs serve"
-
-[tasks."docs:build"]
-description = "Build documentation site"
-run = "uv run mkdocs build"
-
 # --- Release ---
 
 [tasks.bump]

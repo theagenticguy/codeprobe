@@ -1,0 +1,8 @@
+/* codeprobe — custom Starlight styles */
+
+/* Deep purple accent to match the previous Material theme */
+:root {
+  --sl-color-accent-low: #1a0a2e;
+  --sl-color-accent: #7c3aed;
+  --sl-color-accent-high: #c4b5fd;
+}
