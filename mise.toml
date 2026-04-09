@@ -1,6 +1,5 @@
 [tools]
 gh = "latest"
-betterleaks = "latest"
 grype = "latest"
 node = "22"
 osv-scanner = "latest"
@@ -10,6 +9,7 @@ syft = "latest"
 trivy = "latest"
 uv = "latest"
 "npm:gitnexus" = "latest"
+"aqua:betterleaks/betterleaks" = "latest"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
