@@ -12,51 +12,120 @@
   <a href="https://github.com/astral-sh/ty"><img src="https://img.shields.io/badge/types-ty-blue?style=flat-square" alt="ty"></a>
 </p>
 
-<p align="center"><strong>Config-driven multi-language static analysis CLI with SARIF output.</strong></p>
+<p align="center"><strong>One command. 19 scanners. Full developer experience.</strong></p>
 
 ---
 
 # codeprobe
 
-codeprobe auto-detects your project type and runs the right combination of 19 static analysis scanners, producing a single merged SARIF v2.1.0 report. No configuration required for most projects -- just `codeprobe scan .`.
-
-- **Shift-left scanning**: Lint, type-check, SAST, secret detection, dependency audit, dead code, complexity, and IaC policy -- all from one CLI
-- **Code intelligence index**: GitNexus code graph, git hotspot/co-change analytics, and repomix signatures for AI coding assistants
-- **Trust model**: Scanner findings feed a trust/risk signal that CI/CD pipelines and AI assistants can consume
-
-No AI agents. No runtime LLM calls. Pure deterministic static analysis and graph indexing.
+codeprobe auto-detects your project, runs the right scanners, sets up git hooks, CI/CD, and a Claude Code plugin -- all from a single command. No configuration needed.
 
 > [!NOTE]
 > **Disclaimer:** The author is an AWS employee. This is **not** an official AWS project or service. It is not maintained, supported, or endorsed by AWS. The CLI and source code are provided **AS IS** without warranty of any kind.
 
 ---
 
-## Quick Start
+## Getting Started
+
+### Install
 
 ```bash
-# Install
 uv tool install codeprobe
-
-# Auto-detect project and generate config (optional)
-codeprobe init .
-
-# Run all applicable scanners
-codeprobe scan .
-
-# Build the code intelligence index
-codeprobe index .
 ```
 
-Output lands in `.codeprobe/scan.sarif` (SARIF) and `.codeprobe/` (index artifacts).
+### Option A: Full Setup (recommended)
+
+One command sets up everything -- scanner config, git hooks, CI/CD, Claude Code plugin, and code intelligence:
+
+```bash
+codeprobe bootstrap .
+```
+
+That's it. Your project now has:
+
+- `.codeprobe.toml` -- Scanner configuration tuned to your stack
+- `lefthook.yml` -- Pre-commit and pre-push hooks (lint, typecheck, secrets)
+- `.github/workflows/codeprobe-analysis.yml` -- CI/CD pipeline
+- `.claude/plugins/codeprobe/` -- Claude Code plugin with `/probe`, `/configure`, `/interpret`
+- `.gitnexus/` -- Code intelligence graph for impact analysis
+- `CLAUDE.md` -- AI assistant instructions for your project
+
+### Option B: Just Scan
+
+Skip the setup. Run scanners directly:
+
+```bash
+codeprobe scan .
+```
+
+Output lands in `.codeprobe/scan.sarif`.
+
+---
+
+## What Does It Do?
+
+codeprobe solves two problems for AI-assisted development:
+
+**1. Quality awareness** -- "What's wrong with this code?"
+
+Runs 19 static analysis scanners (lint, typecheck, SAST, secrets, dependency audit, dead code, complexity, IaC policy) and produces a single merged SARIF v2.1.0 report.
+
+**2. Structural awareness** -- "What breaks if I change this?"
+
+Integrates with [GitNexus](https://github.com/abhigyanpatwari/GitNexus) to build a code knowledge graph -- call chains, execution flows, blast radius analysis -- exposed via MCP tools to Claude Code and other AI assistants.
+
+Together, an AI coding assistant knows both *what's broken* and *what else breaks when you fix it*.
+
+```
+                          AI Coding Assistant
+                         /                   \
+              Quality Layer              Structure Layer
+              (codeprobe)                  (GitNexus)
+                  |                            |
+          19 scanners → SARIF        Tree-sitter → Knowledge Graph
+          "X has a SQL injection"    "14 callers depend on X"
+```
+
+No AI agents. No runtime LLM calls. Pure deterministic analysis.
+
+---
+
+## Commands
+
+### Everyday Use
+
+| Command | What it does |
+|---------|-------------|
+| `codeprobe scan .` | Run all applicable scanners, produce merged SARIF |
+| `codeprobe scan . --scanners ruff,ty` | Run specific scanners only |
+| `codeprobe scan . --format sarif` | Raw SARIF JSON to stdout |
+
+### Project Setup
+
+| Command | What it does |
+|---------|-------------|
+| `codeprobe bootstrap .` | Full developer experience setup (config + hooks + CI + plugin + GitNexus + CLAUDE.md) |
+| `codeprobe bootstrap . --only hooks,plugin` | Run specific bootstrap stages |
+| `codeprobe bootstrap . --skip gitnexus` | Skip specific stages |
+| `codeprobe init .` | Generate `.codeprobe.toml` only |
+| `codeprobe ci-init .` | Generate CI/CD workflow files only |
+
+### Diagnostics
+
+| Command | What it does |
+|---------|-------------|
+| `codeprobe detect .` | Auto-detect project type (languages, frameworks, IaC) |
+| `codeprobe check` | Verify external tool availability |
+| `codeprobe index .` | Build deterministic code intelligence index |
 
 ---
 
 ## Scanners
 
-codeprobe ships with 19 scanners organized by category. The `detect` + `init` workflow auto-selects the right ones for your project.
+19 scanners organized by category. `codeprobe detect` + `init` auto-selects the right ones.
 
-| Scanner | Category | Languages / Scope | SARIF Native |
-|---------|----------|-------------------|:------------:|
+| Scanner | Category | Scope | SARIF Native |
+|---------|----------|-------|:------------:|
 | **ruff** | lint | Python | Yes |
 | **ty** | typecheck | Python | -- |
 | **bandit** | SAST | Python | Yes |
@@ -77,32 +146,60 @@ codeprobe ships with 19 scanners organized by category. The `detect` + `init` wo
 | **clamav** | SAST | All files | -- |
 | **gitnexus** | graph | All languages | -- |
 
-Scanners with native SARIF support emit it directly; the rest have their output converted to SARIF by codeprobe.
+Scanners with native SARIF support emit it directly; the rest have their output converted by codeprobe.
 
 ---
 
-## Commands
+## Bootstrap: What Gets Generated
 
-| Command | Description |
-|---------|-------------|
-| `codeprobe scan .` | Run scanners and produce merged SARIF output |
-| `codeprobe scan . --scanners ruff,ty` | Run specific scanners only |
-| `codeprobe scan . --format sarif` | Raw SARIF JSON to stdout |
-| `codeprobe index .` | Build deterministic code intelligence index (no LLM) |
-| `codeprobe detect .` | Auto-detect project type (languages, frameworks, IaC) |
-| `codeprobe init .` | Generate `.codeprobe.toml` from auto-detection |
-| `codeprobe check` | Verify external tool availability |
-| `codeprobe ci-init .` | Generate GitHub Actions / GitLab CI workflows |
+Running `codeprobe bootstrap .` on a Python project with Docker produces:
+
+### lefthook.yml (git hooks)
+
+Dynamically composed from your detected stack. A Python project gets:
+
+- **Pre-commit** (parallel): ruff check+fix, ruff format, ty typecheck, betterleaks secrets scan
+- **Commit-msg**: Conventional commit validation (if commitizen detected)
+- **Pre-push** (parallel): lint, format-check, typecheck, test, secrets, semgrep OWASP, bandit SAST
+
+A TypeScript project gets biome instead of ruff, tsc instead of ty, etc. IaC projects get checkov, tflint, hadolint. All projects get betterleaks.
+
+### CI/CD Workflows
+
+Three analysis cadences:
+- **Nightly**: Full analysis (risk profiles, patterns, temporal snapshots)
+- **On-merge**: Incremental index (keeps structural graph current)
+- **PR**: Fast change analysis with verdicts
+
+### Claude Code Plugin
+
+Three skills installed into `.claude/plugins/codeprobe/`:
+
+| Skill | What it does |
+|-------|-------------|
+| `/probe` | Run scanners and interpret findings in one shot |
+| `/configure` | Auto-detect project, recommend scanners, generate config |
+| `/interpret` | Read existing SARIF and explain findings in context |
+
+Plus a review-before-commit hook that blocks `git commit` unless a scan was run first.
+
+### CLAUDE.md
+
+Project-specific instructions for AI assistants, with merge-safe `<!-- codeprobe:start -->` / `<!-- codeprobe:end -->` section markers. Includes scanner reference, hook summary, GitNexus usage guide.
 
 ---
 
 ## Configuration
 
-Configuration is optional. codeprobe auto-detects your project type and selects scanners accordingly. To override, run `codeprobe init .` to generate a `.codeprobe.toml`:
+Configuration is optional. codeprobe auto-detects everything. To override:
+
+```bash
+codeprobe init .
+```
+
+Generates `.codeprobe.toml`:
 
 ```toml
-# .codeprobe.toml (generated by codeprobe init)
-
 [project]
 languages = ["python", "typescript"]
 frameworks = ["fastapi", "react"]
@@ -129,24 +226,9 @@ All env vars use the `CODEPROBE_` prefix:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CODEPROBE_APP_NAME` | `codeprobe` | Application name |
 | `CODEPROBE_DEBUG` | `false` | Enable debug logging |
 | `CODEPROBE_LOG_LEVEL` | `INFO` | Log level |
 | `CODEPROBE_OUTPUT_FORMAT` | `rich` | Output format (`rich`, `json`, `plain`) |
-
----
-
-## Claude Code Plugin
-
-codeprobe ships as a [Claude Code plugin](https://docs.anthropic.com/en/docs/claude-code) with three commands:
-
-| Command | What it does |
-|---------|--------------|
-| `/probe` | Run `codeprobe scan` and interpret the SARIF results in one shot |
-| `/configure` | Auto-detect project type, recommend scanners, generate `.codeprobe.toml` |
-| `/interpret` | Read an existing `.codeprobe/scan.sarif` and explain findings |
-
-Install the plugin by adding this repo as a Claude Code plugin directory, or by symlinking `.claude/plugins/codeprobe` into your project.
 
 ---
 
@@ -154,26 +236,25 @@ Install the plugin by adding this repo as a Claude Code plugin directory, or by 
 
 ```
 CLI (cyclopts)
-  |
-  |-- scan ---------> Project Detection -> Scanner Selection -> Run Scanners -> Merge SARIF
-  |                     (detect.py)        (catalog.py)         (runner.py)     (sarif.py)
-  |                                                                               |
-  |                                                                               v
-  |                                                                   .codeprobe/scan.sarif
-  |
-  |-- index --------> GitNexus analyze -> git hotspots/co-change -> repomix signatures
-  |                     (gitnexus)         (tools/git.py)            (tools/discovery.py)
-  |                                                                       |
-  |                                                                       v
-  |                                                            .codeprobe/heuristic_summary.json
-  |
-  |-- detect -------> Language + Framework + IaC detection -> ProjectProfile JSON
-  |
-  |-- init ---------> detect -> select_scanners -> write .codeprobe.toml
-  |
-  |-- check --------> Verify external CLI tools are installed
-  |
-  |-- ci-init ------> Generate GitHub Actions / GitLab CI workflow files
+  │
+  ├── bootstrap ──→ detect → config → hooks → CI → plugin → gitnexus → CLAUDE.md
+  │                  (full developer experience in one command)
+  │
+  ├── scan ────────→ detect → select scanners → run 19 scanners → merge SARIF
+  │                                                                    │
+  │                                                          .codeprobe/scan.sarif
+  │
+  ├── index ───────→ GitNexus analyze → git hotspots → repomix signatures
+  │                                                          │
+  │                                                .codeprobe/heuristic_summary.json
+  │
+  ├── detect ──────→ language + framework + IaC detection → ProjectProfile JSON
+  │
+  ├── init ────────→ detect → select_scanners → write .codeprobe.toml
+  │
+  ├── ci-init ─────→ generate GitHub Actions / GitLab CI workflows
+  │
+  └── check ───────→ verify external CLI tools installed
 ```
 
 ### Key Source Locations
@@ -181,28 +262,51 @@ CLI (cyclopts)
 | Path | Purpose |
 |------|---------|
 | `src/codeprobe/cli.py` | CLI entry point (cyclopts) |
+| `src/codeprobe/bootstrap/` | One-command bootstrap pipeline (6 stages) |
 | `src/codeprobe/detect.py` | Project type auto-detection |
-| `src/codeprobe/scanners/catalog.py` | Declarative scanner catalog with metadata |
+| `src/codeprobe/scanners/catalog.py` | Declarative scanner catalog with hook metadata |
 | `src/codeprobe/scanners/runner.py` | Scanner orchestrator |
 | `src/codeprobe/scanners/*.py` | 19 individual scanner modules |
 | `src/codeprobe/sarif.py` | SARIF v2.1.0 Pydantic models + merge |
 | `src/codeprobe/indexer.py` | Deterministic index pipeline |
-| `src/codeprobe/config.py` | Settings (pydantic-settings, `CODEPROBE_` prefix) |
+| `src/codeprobe/config.py` | Settings (pydantic-settings) |
 | `src/codeprobe/tools/` | Discovery, git, search, shell utilities |
-| `src/codeprobe/ci/` | CI/CD workflow generation |
+| `src/codeprobe/ci/` | CI/CD workflow templates |
+| `src/codeprobe/verdict.py` | Verdict/scoring engine |
+
+### How Scanning Works
+
+1. **Detect** -- `detect_project()` scans for manifest files, file extensions, framework markers, and IaC patterns. Returns a `ProjectProfile` with languages, frameworks, IaC types, and source directories.
+
+2. **Select** -- `select_scanners()` matches `ScannerSpec` entries from the catalog against the `ProjectProfile`. Cross-language scanners (semgrep, betterleaks, osv) always match. Language-specific scanners match on language overlap. IaC scanners match on IaC type overlap.
+
+3. **Run** -- The runner imports each scanner module, invokes its `run()` function, and collects SARIF logs. Scanners run in sequence (many shell out to external CLIs).
+
+4. **Merge** -- All individual SARIF logs are merged into a single `SarifLog` with one `Run` per scanner. Written to `.codeprobe/scan.sarif`.
+
+### How Bootstrap Works
+
+1. **Config** -- Runs detection, selects scanners, writes `.codeprobe.toml`
+2. **Hooks** -- `HookComposer` reads `ScannerSpec.pre_commit_cmd` / `pre_push_cmd` fields, composes a `lefthook.yml` via Jinja2 template
+3. **CI** -- Delegates to `ci/` module to render GitHub Actions and/or GitLab CI templates
+4. **Plugin** -- Copies bundled plugin skeleton (skills, commands, agents, hooks) into `.claude/`, merges hook entries into `settings.json`
+5. **GitNexus** -- Runs `npx gitnexus analyze --skip-agents-md` with 180s timeout
+6. **CLAUDE.md** -- Renders Jinja2 template with project profile, merges into existing file using section markers
+
+Each stage is independent. Use `--only` / `--skip` to run subsets. Existing files are skipped unless `--force` is passed (except plugin, which always updates, and settings.json, which always merges).
 
 ---
 
 ## Output Files
 
-All outputs are written to `.codeprobe/`:
+All outputs go to `.codeprobe/`:
 
 | File | Description |
 |------|-------------|
 | `scan.sarif` | Merged SARIF v2.1.0 from all scanners |
 | `heuristic_summary.json` | Compact index metrics (volume, health, git, graph) |
 | `files.all.txt` | Complete file manifest |
-| `git_hotspots.json` | Git churn analysis (top changed files) |
+| `git_hotspots.json` | Git churn analysis (most changed files) |
 | `git_cochanges.json` | File co-change coupling data |
 
 ---
@@ -214,23 +318,21 @@ All outputs are written to `.codeprobe/`:
 - **Python 3.13+** (managed via `mise`)
 - **Node.js 22+** (managed via `mise`)
 - **uv** for Python package management
-- **npx** for Node-based tools
-- External CLIs (checked via `codeprobe check`): `rg`, `gitnexus`, `repomix`, `semgrep`, `bandit`, `osv-scanner`, `vulture`, `radon`, `betterleaks`, etc.
+- External CLIs (checked via `codeprobe check`): `rg`, `gitnexus`, `repomix`, `semgrep`, `bandit`, `osv-scanner`, `betterleaks`, etc.
 
 ### Setup
 
 ```bash
 git clone https://github.com/theagenticguy/codeprobe.git
 cd codeprobe
-mise install        # Install tool versions from mise.toml
-uv sync --all-groups  # Install Python dependencies
+mise install
+uv sync --all-groups
 ```
 
 ### Common Tasks
 
 | Task | Command |
 |------|---------|
-| Install deps | `uv sync --all-groups` |
 | Run CLI | `uv run codeprobe` |
 | Run all scanners | `mise run scan` |
 | Quick scan (ruff+ty+betterleaks) | `mise run scan:quick` |
@@ -238,14 +340,13 @@ uv sync --all-groups  # Install Python dependencies
 | Format | `mise run format` |
 | Type check | `mise run typecheck` |
 | Test | `mise run test` |
-| All checks (lint+format+types+test) | `mise run check` |
+| All checks | `mise run check` |
 | Build | `mise run build` |
 | Commit (conventional) | `uv run cz commit` |
-| Bump version + tag | `uv run cz bump` |
 
 ### Git Hooks (lefthook)
 
-Hooks are enforced automatically:
+Enforced automatically:
 
 - **pre-commit**: ruff check+fix, ruff format, ty check, betterleaks
 - **commit-msg**: conventional commit validation (commitizen)
@@ -263,17 +364,17 @@ Hooks are enforced automatically:
 
 ## Contributing
 
-Contributions are welcome. Please open an issue or pull request.
+Contributions welcome. Please open an issue or pull request.
 
-- All commits must follow [Conventional Commits](https://www.conventionalcommits.org/) format
-- Pre-commit hooks enforce lint, format, type check, and secret scanning
+- All commits must follow [Conventional Commits](https://www.conventionalcommits.org/)
+- Pre-commit hooks enforce lint, format, typecheck, and secret scanning
 - Pre-push hooks run the full test suite
 
 ---
 
 ## Related Projects
 
-- [GitNexus](https://www.npmjs.com/package/gitnexus) -- Structural code intelligence (Tree-sitter parsing, clustering, process tracing)
+- [GitNexus](https://github.com/abhigyanpatwari/GitNexus) -- Structural code intelligence (Tree-sitter parsing, knowledge graph, MCP tools)
 - [repomix](https://github.com/yamadashy/repomix) -- Code bundling with Tree-sitter compression
 - [ty](https://docs.astral.sh/ty/) -- Python type checker from Astral
 - [ruff](https://docs.astral.sh/ruff/) -- Python linter and formatter from Astral

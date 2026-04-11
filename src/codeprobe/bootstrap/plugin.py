@@ -1,0 +1,182 @@
+"""Bootstrap stage: install Claude Code plugin, hooks, and settings.
+
+Copies the bundled codeprobe plugin (commands, skills, agents) into the
+target repository's ``.claude/plugins/codeprobe/`` directory and installs
+the review-before-commit hook with appropriate ``settings.json`` entries.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import stat
+from pathlib import Path
+
+from loguru import logger
+
+from codeprobe.bootstrap import BootstrapStage, StageResult
+
+# Template root lives next to this file
+_TEMPLATES_DIR = Path(__file__).parent / "templates"
+
+# Hook identity key used to detect duplicates when merging settings.json
+_HOOK_COMMAND = "bash .claude/hooks/review-before-commit.sh"
+
+_DEFAULT_HOOK_SETTINGS: dict = {
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": _HOOK_COMMAND,
+                    }
+                ],
+            }
+        ]
+    }
+}
+
+
+def run_plugin_stage(repo_path: Path, *, force: bool = False) -> StageResult:  # noqa: ARG001
+    """Install the Claude Code plugin and review hook into a target repository.
+
+    The plugin directory is always overwritten to ensure the latest plugin
+    files are installed.  ``settings.json`` is always merged so that
+    existing user configuration is preserved.
+
+    Args:
+        repo_path: Path to the target repository root.
+        force: Unused for this stage (plugin always overwrites, settings
+            always merges).  Accepted for API consistency with other stages.
+
+    Returns:
+        StageResult with a list of all written file paths.
+    """
+    written_files: list[str] = []
+
+    # --- 1. Copy plugin directory tree ---
+    plugin_src = _TEMPLATES_DIR / "claude-plugin"
+    plugin_dst = repo_path / ".claude" / "plugins" / "codeprobe"
+
+    if not plugin_src.is_dir():
+        return StageResult(
+            stage=BootstrapStage.PLUGIN,
+            status="failed",
+            message=f"Plugin template directory not found: {plugin_src}",
+        )
+
+    logger.debug("Copying plugin templates {} -> {}", plugin_src, plugin_dst)
+    if plugin_dst.exists():
+        shutil.rmtree(plugin_dst)
+    shutil.copytree(plugin_src, plugin_dst)
+
+    written_files.extend(str(p) for p in sorted(plugin_dst.rglob("*")) if p.is_file())
+
+    # --- 2. Copy review hook and make executable ---
+    hook_src = _TEMPLATES_DIR / "hooks" / "review-before-commit.sh"
+    hook_dst = repo_path / ".claude" / "hooks" / "review-before-commit.sh"
+
+    if not hook_src.is_file():
+        return StageResult(
+            stage=BootstrapStage.PLUGIN,
+            status="failed",
+            message=f"Hook template not found: {hook_src}",
+        )
+
+    hook_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(hook_src, hook_dst)
+    hook_dst.chmod(hook_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    written_files.append(str(hook_dst))
+    logger.debug("Installed hook: {}", hook_dst)
+
+    # --- 3. Create or merge .claude/settings.json ---
+    settings_path = repo_path / ".claude" / "settings.json"
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if settings_path.exists():
+        existing = _read_json(settings_path)
+        merged = _merge_hook_settings(existing, _DEFAULT_HOOK_SETTINGS)
+        _write_json(settings_path, merged)
+        status = "merged"
+        logger.debug("Merged hook config into existing settings.json")
+    else:
+        _write_json(settings_path, _DEFAULT_HOOK_SETTINGS)
+        status = "created"
+        logger.debug("Created settings.json with hook config")
+
+    written_files.append(str(settings_path))
+
+    return StageResult(
+        stage=BootstrapStage.PLUGIN,
+        status=status,
+        files=written_files,
+        message=f"Installed plugin ({_count_plugin_files(plugin_dst)} files), hook, and settings",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _read_json(path: Path) -> dict:
+    """Read a JSON file, returning an empty dict on parse failure."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        logger.warning("Could not parse {}, treating as empty", path)
+        return {}
+
+
+def _write_json(path: Path, data: dict) -> None:
+    """Write a dict as pretty-printed JSON."""
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _merge_hook_settings(existing: dict, new: dict) -> dict:
+    """Merge hook entries into existing settings without removing other keys.
+
+    Strategy:
+    - Top-level keys from *existing* are preserved.
+    - ``hooks`` dict is merged per hook-event (e.g. ``PreToolUse``).
+    - Within a hook-event list, entries with the same ``matcher`` are
+      deduplicated by the ``command`` string of their inner hooks.
+    """
+    merged = dict(existing)
+
+    new_hooks = new.get("hooks", {})
+    existing_hooks = merged.get("hooks", {})
+
+    for event_name, new_entries in new_hooks.items():
+        if event_name not in existing_hooks:
+            existing_hooks[event_name] = new_entries
+            continue
+
+        # Merge entry-by-entry, keyed on matcher
+        existing_entries = existing_hooks[event_name]
+        existing_matchers: dict[str, dict] = {e.get("matcher", ""): e for e in existing_entries}
+
+        for new_entry in new_entries:
+            matcher = new_entry.get("matcher", "")
+            if matcher not in existing_matchers:
+                existing_entries.append(new_entry)
+                continue
+
+            # Matcher exists — merge inner hooks by command string
+            existing_inner = existing_matchers[matcher].get("hooks", [])
+            existing_cmds = {h.get("command", "") for h in existing_inner}
+            for hook in new_entry.get("hooks", []):
+                if hook.get("command", "") not in existing_cmds:
+                    existing_inner.append(hook)
+
+        existing_hooks[event_name] = existing_entries
+
+    merged["hooks"] = existing_hooks
+    return merged
+
+
+def _count_plugin_files(directory: Path) -> int:
+    """Count files in a directory tree."""
+    return sum(1 for p in directory.rglob("*") if p.is_file())

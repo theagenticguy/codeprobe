@@ -28,6 +28,10 @@ class ScannerSpec:
         sarif_native: Whether the tool outputs SARIF natively.
         install_cmd: How to install/invoke the tool (for availability checks).
         category: Scanner category (lint, typecheck, sast, secrets, deps, complexity, dead-code, graph).
+        pre_commit_cmd: Command template for pre-commit hook (supports ``{staged_files}``, ``{src_dir}``).
+        pre_commit_glob: Glob pattern to filter staged files for the pre-commit hook.
+        pre_commit_stage_fixed: Whether lefthook should re-stage files fixed by the pre-commit command.
+        pre_push_cmd: Command template for pre-push hook (supports ``{src_dir}``, ``{lockfile}``).
     """
 
     name: str
@@ -38,6 +42,10 @@ class ScannerSpec:
     sarif_native: bool
     install_cmd: str
     category: str
+    pre_commit_cmd: str | None = None
+    pre_commit_glob: str | None = None
+    pre_commit_stage_fixed: bool = False
+    pre_push_cmd: str | None = None
 
 
 # ---- Catalog ----------------------------------------------------------------
@@ -45,13 +53,41 @@ class ScannerSpec:
 SCANNER_CATALOG: dict[str, ScannerSpec] = {
     # Python
     "ruff": ScannerSpec(
-        "ruff", "codeprobe.scanners.ruff", frozenset({"python"}), frozenset(), True, True, "uvx ruff", "lint"
+        "ruff",
+        "codeprobe.scanners.ruff",
+        frozenset({"python"}),
+        frozenset(),
+        True,
+        True,
+        "uvx ruff",
+        "lint",
+        pre_commit_cmd="uvx ruff check --fix {staged_files}",
+        pre_commit_glob="*.py",
+        pre_commit_stage_fixed=True,
+        pre_push_cmd="uvx ruff check {src_dir}",
     ),
     "ty": ScannerSpec(
-        "ty", "codeprobe.scanners.ty", frozenset({"python"}), frozenset(), True, False, "uvx ty", "typecheck"
+        "ty",
+        "codeprobe.scanners.ty",
+        frozenset({"python"}),
+        frozenset(),
+        True,
+        False,
+        "uvx ty",
+        "typecheck",
+        pre_commit_cmd="uv run ty check {src_dir}",
+        pre_push_cmd="uv run ty check {src_dir}",
     ),
     "bandit": ScannerSpec(
-        "bandit", "codeprobe.scanners.bandit", frozenset({"python"}), frozenset(), True, True, "uv run bandit", "sast"
+        "bandit",
+        "codeprobe.scanners.bandit",
+        frozenset({"python"}),
+        frozenset(),
+        True,
+        True,
+        "uv run bandit",
+        "sast",
+        pre_push_cmd="uv run bandit -c pyproject.toml -r {src_dir} --severity-level=high --confidence-level=high",
     ),
     "vulture": ScannerSpec(
         "vulture",
@@ -75,7 +111,15 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
     ),
     # Cross-language
     "semgrep": ScannerSpec(
-        "semgrep", "codeprobe.scanners.semgrep", frozenset(), frozenset(), True, True, "semgrep", "sast"
+        "semgrep",
+        "codeprobe.scanners.semgrep",
+        frozenset(),
+        frozenset(),
+        True,
+        True,
+        "semgrep",
+        "sast",
+        pre_push_cmd="semgrep scan --config auto --config p/owasp-top-ten --quiet {src_dir}",
     ),
     "betterleaks": ScannerSpec(
         "betterleaks",
@@ -86,8 +130,22 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         True,
         "betterleaks",
         "secrets",
+        pre_commit_cmd="betterleaks git --pre-commit --staged --no-banner",
+        pre_push_cmd="betterleaks git --no-banner .",
     ),
-    "osv": ScannerSpec("osv", "codeprobe.scanners.osv", frozenset(), frozenset(), False, True, "osv-scanner", "deps"),
+    "osv": ScannerSpec(
+        "osv",
+        "codeprobe.scanners.osv",
+        frozenset(),
+        frozenset(),
+        False,
+        True,
+        "osv-scanner",
+        "deps",
+        pre_push_cmd=(
+            'osv-scanner scan --lockfile {lockfile} || echo "OSV-Scanner found vulnerabilities (informational)"'
+        ),
+    ),
     "gitnexus": ScannerSpec(
         "gitnexus", "codeprobe.scanners.gitnexus", frozenset(), frozenset(), False, False, "gitnexus", "graph"
     ),
@@ -101,6 +159,10 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         False,
         "npx @biomejs/biome",
         "lint",
+        pre_commit_cmd="npx @biomejs/biome check --write {staged_files}",
+        pre_commit_glob="*.{ts,tsx,js,jsx}",
+        pre_commit_stage_fixed=True,
+        pre_push_cmd="npx @biomejs/biome check {src_dir}",
     ),
     "tsc": ScannerSpec(
         "tsc",
@@ -111,6 +173,7 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         False,
         "npx tsc",
         "typecheck",
+        pre_push_cmd="npx tsc --noEmit",
     ),
     # IaC
     "checkov": ScannerSpec(
@@ -142,6 +205,7 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         True,
         "hadolint",
         "lint",
+        pre_commit_cmd="hadolint Dockerfile",
     ),
     "trivy": ScannerSpec(
         "trivy",
@@ -152,6 +216,7 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         True,
         "trivy",
         "sast",
+        pre_push_cmd='trivy fs --severity HIGH,CRITICAL . || echo "Trivy found vulnerabilities (informational)"',
     ),
     # Dependency scanners
     "grype": ScannerSpec("grype", "codeprobe.scanners.grype", frozenset(), frozenset(), False, True, "grype", "deps"),

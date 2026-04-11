@@ -1,0 +1,81 @@
+<!-- codeprobe:start -->
+# Codeprobe — Static Analysis & Code Intelligence
+
+This project is configured with [codeprobe](https://codeprobe.dev) for automated
+static analysis, security scanning, and code intelligence.
+
+## Project Profile
+
+| Property | Value |
+|----------|-------|
+| Languages | {{ languages | join(', ') or 'none detected' }} |
+| Frameworks | {{ frameworks | join(', ') or 'none detected' }} |
+| IaC types | {{ iac_types | join(', ') or 'none detected' }} |
+| Active scanners | {{ scanner_names | join(', ') }} |
+
+## Commands
+
+| Task | Command |
+|------|---------|
+| Run all scanners | `codeprobe scan .` |
+| Run specific scanners | `codeprobe scan . --scanners {{ scanner_names[:3] | join(',') }}` |
+| Raw SARIF to stdout | `codeprobe scan . --format sarif` |
+| Detect project type | `codeprobe detect .` |
+| Generate config | `codeprobe init .` |
+| Check tool availability | `codeprobe check` |
+| Full bootstrap | `codeprobe bootstrap .` |
+{% if has_ci %}
+| Generate CI/CD workflows | `codeprobe ci-init .` |
+{% endif %}
+
+## Git Hooks (lefthook)
+
+{% if has_hooks %}
+Hooks are configured in `lefthook.yml` and enforced automatically.
+
+{% if pre_commit_hooks %}
+**Pre-commit**: {{ pre_commit_hooks | join(', ') }}
+{% endif %}
+{% if pre_push_hooks %}
+**Pre-push**: {{ pre_push_hooks | join(', ') }}
+{% endif %}
+{% if has_commitizen %}
+**Commit-msg**: Conventional commit validation via commitizen
+{% endif %}
+{% else %}
+No git hooks configured. Run `codeprobe bootstrap . --only hooks` to generate `lefthook.yml`.
+{% endif %}
+
+## Claude Code Plugin
+
+The codeprobe plugin provides three skills:
+
+- `/probe` — Run scanners and surface findings inline
+- `/configure` — Generate or update `.codeprobe.toml`
+- `/interpret` — Explain SARIF findings in context
+
+{% if has_gitnexus %}
+## GitNexus — Code Intelligence
+
+This project is indexed by GitNexus. Use the GitNexus MCP tools to understand
+code structure, assess impact before changes, and navigate safely.
+
+### Always Do
+
+- **Run impact analysis before editing any symbol.** Before modifying a function,
+  class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})`
+  and report the blast radius.
+- **Run `gitnexus_detect_changes()` before committing** to verify changes only
+  affect expected symbols.
+
+### Quick Reference
+
+| Tool | When to use |
+|------|-------------|
+| `query` | Find code by concept |
+| `context` | 360-degree view of one symbol |
+| `impact` | Blast radius before editing |
+| `detect_changes` | Pre-commit scope check |
+| `rename` | Safe multi-file rename |
+{% endif %}
+<!-- codeprobe:end -->

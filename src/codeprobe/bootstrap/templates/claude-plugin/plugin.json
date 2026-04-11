@@ -1,0 +1,16 @@
+{
+  "name": "codeprobe",
+  "version": "1.0.0",
+  "description": "Config-driven multi-language static analysis with SARIF output, auto-detection, and AI-powered interpretation",
+  "author": {
+    "name": "Laith Al-Saadoon"
+  },
+  "keywords": [
+    "static-analysis",
+    "sarif",
+    "scanner",
+    "linting",
+    "security",
+    "codeprobe"
+  ]
+}
