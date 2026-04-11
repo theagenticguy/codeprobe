@@ -1,8 +1,9 @@
-"""Bootstrap stage: install Claude Code plugin, hooks, and settings.
+"""Bootstrap stage: install Claude Code skills, agents, hooks, and settings.
 
-Copies the bundled codeprobe plugin (commands, skills, agents) into the
-target repository's ``.claude/plugins/codeprobe/`` directory and installs
-the review-before-commit hook with appropriate ``settings.json`` entries.
+Copies the bundled codeprobe skills and agents directly into the target
+repository's ``.claude/skills/`` and ``.claude/agents/`` directories and
+installs the review-before-commit hook with appropriate ``settings.json``
+entries.
 """
 
 from __future__ import annotations
@@ -40,15 +41,17 @@ _DEFAULT_HOOK_SETTINGS: dict = {
 
 
 def run_plugin_stage(repo_path: Path, *, force: bool = False) -> StageResult:  # noqa: ARG001
-    """Install the Claude Code plugin and review hook into a target repository.
+    """Install codeprobe skills, agents, and review hook into a target repository.
 
-    The plugin directory is always overwritten to ensure the latest plugin
-    files are installed.  ``settings.json`` is always merged so that
+    Skills and agents are merged into ``.claude/skills/`` and
+    ``.claude/agents/`` respectively — individual files are overwritten to
+    ensure the latest versions, but existing non-codeprobe entries in those
+    directories are preserved.  ``settings.json`` is always merged so that
     existing user configuration is preserved.
 
     Args:
         repo_path: Path to the target repository root.
-        force: Unused for this stage (plugin always overwrites, settings
+        force: Unused for this stage (files always overwrite, settings
             always merges).  Accepted for API consistency with other stages.
 
     Returns:
@@ -56,9 +59,7 @@ def run_plugin_stage(repo_path: Path, *, force: bool = False) -> StageResult:  #
     """
     written_files: list[str] = []
 
-    # --- 1. Copy plugin directory tree ---
     plugin_src = _TEMPLATES_DIR / "claude-plugin"
-    plugin_dst = repo_path / ".claude" / "plugins" / "codeprobe"
 
     if not plugin_src.is_dir():
         return StageResult(
@@ -67,12 +68,26 @@ def run_plugin_stage(repo_path: Path, *, force: bool = False) -> StageResult:  #
             message=f"Plugin template directory not found: {plugin_src}",
         )
 
-    logger.debug("Copying plugin templates {} -> {}", plugin_src, plugin_dst)
-    if plugin_dst.exists():
-        shutil.rmtree(plugin_dst)
-    shutil.copytree(plugin_src, plugin_dst)
+    # --- 1. Merge skills and agents into .claude/ ---
+    claude_dir = repo_path / ".claude"
 
-    written_files.extend(str(p) for p in sorted(plugin_dst.rglob("*")) if p.is_file())
+    for folder in ("skills", "agents"):
+        src_dir = plugin_src / folder
+        if not src_dir.is_dir():
+            continue
+        dst_dir = claude_dir / folder
+        dst_dir.mkdir(parents=True, exist_ok=True)
+
+        for item in src_dir.iterdir():
+            dst_item = dst_dir / item.name
+            if item.is_dir():
+                if dst_item.exists():
+                    shutil.rmtree(dst_item)
+                shutil.copytree(item, dst_item)
+                written_files.extend(str(p) for p in sorted(dst_item.rglob("*")) if p.is_file())
+            else:
+                shutil.copy2(item, dst_item)
+                written_files.append(str(dst_item))
 
     # --- 2. Copy review hook and make executable ---
     hook_src = _TEMPLATES_DIR / "hooks" / "review-before-commit.sh"
@@ -112,7 +127,7 @@ def run_plugin_stage(repo_path: Path, *, force: bool = False) -> StageResult:  #
         stage=BootstrapStage.PLUGIN,
         status=status,
         files=written_files,
-        message=f"Installed plugin ({_count_plugin_files(plugin_dst)} files), hook, and settings",
+        message=f"Installed skills, agents ({len(written_files)} files), hook, and settings",
     )
 
 
@@ -175,8 +190,3 @@ def _merge_hook_settings(existing: dict, new: dict) -> dict:
 
     merged["hooks"] = existing_hooks
     return merged
-
-
-def _count_plugin_files(directory: Path) -> int:
-    """Count files in a directory tree."""
-    return sum(1 for p in directory.rglob("*") if p.is_file())

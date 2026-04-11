@@ -6,7 +6,7 @@ experience in a target repository:
 1. **config** — Generate ``.codeprobe.toml`` from auto-detection
 2. **hooks** — Generate ``lefthook.yml`` with scanner-appropriate git hooks
 3. **ci** — Generate CI/CD workflow templates (GitHub Actions / GitLab CI)
-4. **plugin** — Install Claude Code plugin (skills, commands, agents, review hooks)
+4. **plugin** — Install skills, agents, and review hooks into ``.claude/``
 5. **gitnexus** — Run GitNexus analysis for code intelligence graph
 6. **claude-md** — Generate ``CLAUDE.md`` with project-specific instructions
 """
