@@ -1,6 +1,7 @@
 ---
 name: probe
 description: "Run codeprobe scan and interpret results in one shot. Use when the user says 'probe', 'scan and explain', 'check my code', 'what issues does my code have', 'run static analysis', or 'find bugs'."
+allowed-tools: Bash Read Grep Glob
 ---
 
 Run a full codeprobe scan on the current repository and interpret the results.

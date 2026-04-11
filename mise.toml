@@ -65,7 +65,11 @@ run = "uv build"
 
 [tasks.check]
 description = "Run all checks"
-depends = ["lint", "format:check", "typecheck", "test"]
+depends = ["lint", "format:check", "typecheck", "test", "plugin:check"]
+
+[tasks."plugin:check"]
+description = "Verify .claude/plugins/codeprobe is a symlink to the template (prevents drift)"
+run = 'test -L .claude/plugins/codeprobe || { echo "ERROR: .claude/plugins/codeprobe must be a symlink to src/codeprobe/bootstrap/templates/claude-plugin"; exit 1; }'
 
 # --- Scan (SARIF) ---
 
