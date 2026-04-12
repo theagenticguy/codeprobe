@@ -1,6 +1,6 @@
 # Cross-Reference Specification
 
-Rules for generating "See also" footers, the README.md navigation hub, and the `.docmeta.json` manifest. This phase runs after all document agents complete (Phase D inline step).
+Rules for generating "See also" footers, the README.md navigation hub, and the `.docmeta.json` manifest. This phase runs after all document agents complete (Phase E inline step).
 
 ---
 
@@ -92,7 +92,6 @@ The README serves as the navigation hub for the entire documentation set. It is 
 | Section | Description |
 |---------|-------------|
 | [Project Overview](project-overview.md) | Technology stack, project layout, and key conventions |
-| [Technical Debt Report](technical-debt-report.md) | Executive summary of debt, risk areas, and remediation priorities |
 
 ## Architecture
 
@@ -154,7 +153,7 @@ Build the index table by identifying **topic clusters** -- groups of documents t
 
 ### Section Format Rules
 
-- **Quick Navigation table**: only root-level files (`project-overview.md`, `technical-debt-report.md`)
+- **Quick Navigation table**: only root-level files (`project-overview.md`)
 - **Subdirectory sections**: one `##` heading per subdirectory, pipe-separated links on a single line prefixed with `-`
 - **Diagrams section**: nested with `###` subheadings for behavioral/architecture/structural
 - **Descriptions**: the Quick Navigation table includes one-line descriptions extracted from each file's first paragraph (the text between H1 and the first H2). Subdirectory sections use link-only format (no descriptions) to keep them compact.
@@ -205,8 +204,7 @@ Written to the output directory root after all generation and cross-referencing 
         "analysis/code-metrics.md",
         "analysis/complexity-analysis.md",
         "analysis/dependency-analysis.md",
-        "analysis/security-patterns.md",
-        "technical-debt-report.md"
+        "analysis/security-patterns.md"
       ]
     },
     "reference": {
@@ -335,4 +333,4 @@ When `--refresh` is set, read `.docmeta.json` and for each section:
 3. Compare the newest mtime against `sections.<name>.generated_at`
 4. If any source is newer than the section timestamp, regenerate that section
 5. If no sources changed, skip the section (log "skipping {section}: sources unchanged")
-6. Always re-run cross-reference assembly (Phase D) because any regenerated section may change link targets
+6. Always re-run cross-reference assembly (Phase E) because any regenerated section may change link targets

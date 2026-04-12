@@ -1,6 +1,8 @@
-# Document Templates — All 35 Output Files
+# Document Templates — All 33 Output Files
 
 Structural templates for every file the documentation generator produces. Each template specifies the H1 title, expected sections, data sources, table formats, and inclusion/exclusion notes.
+
+> **Note**: There is no separate root-level `technical-debt-report.md`. The `technical-debt/summary.md` serves as both executive summary and detailed inventory.
 
 Agents MUST follow these templates to ensure consistency across the documentation suite. Conventions:
 
@@ -13,7 +15,7 @@ Agents MUST follow these templates to ensure consistency across the documentatio
 
 ---
 
-## Root Files (3)
+## Root Files (2)
 
 ---
 
@@ -59,7 +61,7 @@ Repeat this pattern for every subdirectory — one H2 per subdirectory with pipe
 | Authentication | [Business Logic](behavior/business-logic.md) | [Security Patterns](analysis/security-patterns.md), [Workflows](behavior/workflows.md) |
 | Database | [Database Schemas](specialized/database-schemas.md) | [Data Models](reference/data-models.md), [Dependencies](architecture/dependencies.md) |
 
-**Source**: Cross-reference assembly (Phase D) — built from co-occurrence of source file citations across documents.
+**Source**: Cross-reference assembly (Phase E) — built from co-occurrence of source file citations across documents.
 
 **Notes**: Every topic row must link to at least one primary and one related document. Topics are derived from the gitnexus community labels or from frequently co-cited source files.
 
@@ -116,48 +118,6 @@ Then a compact table:
 **Source**: `heuristic_summary.json` (volume), `typecheck.json` (error count), `lint.json` (violation count), `semgrep_auto.json` (finding count).
 
 **Notes**: Only include metrics that have non-zero values. If test coverage data is unavailable, omit that row rather than guessing.
-
----
-
-### technical-debt-report.md
-
-```
-# Technical Debt Report — {Project Name}
-```
-
-This is the root-level executive summary. Detailed findings live in `technical-debt/`.
-
-#### H2 Executive Summary
-
-| Severity | Count | Examples |
-|---|---|---|
-| Critical | 2 | SQL injection in `handler.py`, hardcoded secret in `config.py` |
-| High | 8 | 3 god functions (>40 CC), 5 type errors in public API |
-| Medium | 23 | Dead code (15 functions), lint violations (8 rules) |
-| Low | 12 | Naming conventions, import ordering |
-
-**Source**: Aggregate from `semgrep_auto.json`, `semgrep_owasp.json`, `complexity.json`, `dead_code_py.json`, `dead_code_ts.json`, `typecheck.json`, `lint.json`.
-
-#### H2 Key Findings
-
-Numbered list of the top 5 most impactful findings. Each entry:
-
-1. **{One-line title}** — `{file}:{line}` ({scanner}). {2-3 sentence explanation of impact.}
-
-Order by: security > correctness > complexity > dead code > style.
-
-**Source**: Same as Executive Summary, prioritized by severity and blast radius (use `git_hotspots.json` to weight findings in high-churn files higher).
-
-#### H2 Recommendations
-
-Numbered prioritized action items:
-
-1. **{Action verb} {target}** — {why, referencing the finding above}. Estimated scope: {N files, N functions}.
-2. ...
-
-**Source**: Derived from Key Findings. Each recommendation must cite the finding it addresses.
-
-**Notes**: Limit to 10 recommendations. Do not include style/formatting issues — those belong in the detailed `technical-debt/summary.md`.
 
 ---
 
@@ -1319,8 +1279,10 @@ For each Dockerfile or docker-compose service:
 ### technical-debt/summary.md
 
 ```
-# Technical Debt — Detailed Findings
+# Technical Debt Summary
 ```
+
+This file serves as both the executive summary and the detailed inventory. Lead with the severity distribution and top recommendations (the "executive summary" that a lead engineer would skim), then provide per-category findings detail below.
 
 #### H2 Severity Distribution
 
@@ -1377,7 +1339,7 @@ Group by lint category (correctness, security, style, performance):
 
 **Source**: `lint.json`.
 
-**Notes**: Every finding must cite the source scanner and the exact file:line. This file is the exhaustive inventory — the root `technical-debt-report.md` is the executive summary.
+**Notes**: Every finding must cite the source scanner and the exact file:line. This file is both the exhaustive inventory and the executive summary.
 
 ---
 

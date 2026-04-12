@@ -14,7 +14,7 @@ Pre-computed metrics covering volume, languages, frameworks, health, git, comple
 |---|---|
 | `project-overview.md` | `volume` (repo size, language breakdown), `health` (summary health grade), `gitnexus` (community/process counts for scale context), `volume.frameworks` (framework names for description) |
 | `analysis/code-metrics.md` | `health` (all sub-fields: lint violations, type errors, semgrep findings), `complexity` (avg cyclomatic complexity, top complex functions), `git` (total commits, active contributors) |
-| `technical-debt-report.md` | `health` (dead code count, lint violations, type errors), `complexity` (bus factor risks, top complex functions), `git.most_coupled_pairs` |
+| `technical-debt/summary.md` | `health` (dead code count, lint violations, type errors), `complexity` (bus factor risks, top complex functions), `git.most_coupled_pairs` |
 
 ### 2. `CONTEXT.signatures.md`
 
