@@ -312,44 +312,64 @@ def _ingest_git(repo: Path, out: Path, quiet: bool) -> None:  # noqa: C901
             logger.info(f"Git co-changes: {len(all_cochanges)} files analyzed -> {cochanges_path}")
 
 
-def _get_git_cochanges(repo: Path, file_path: str) -> dict[str, Any] | None:
-    """Get co-change data for a single file."""
+def _run_git_capture(cmd: list[str], cwd: Path, timeout: int) -> str | None:
+    """Run a git command and return stdout on success, or None on any failure."""
     try:
-        commits_result = subprocess.run(
-            ["git", "log", "-n100", "--pretty=format:%H", "--", file_path],
-            cwd=str(repo),
+        result = subprocess.run(
+            cmd,
+            cwd=str(cwd),
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=timeout,
+            check=False,
         )
     except (subprocess.TimeoutExpired, subprocess.SubprocessError, OSError):
         return None
+    if result.returncode != 0:
+        return None
+    return result.stdout
 
-    if commits_result.returncode != 0:
+
+def _get_git_cochanges(repo: Path, file_path: str) -> dict[str, Any] | None:
+    """Get co-change data for a single file.
+
+    Uses at most two subprocesses regardless of history length: one
+    ``git log`` to collect commit hashes that touched ``file_path``, then
+    one ``git show`` with all hashes passed as argv to emit every commit's
+    full file list separated by NUL markers. Two calls are required because
+    ``git log --name-only -- <pathspec>`` filters its changed-file output to
+    the pathspec, hiding co-changed files.
+    """
+    commits_stdout = _run_git_capture(
+        ["git", "log", "-n100", "--pretty=format:%H", "--", file_path],
+        cwd=repo,
+        timeout=30,
+    )
+    if commits_stdout is None:
         return None
 
-    commit_hashes = [h.strip() for h in commits_result.stdout.strip().splitlines() if h.strip()]
+    commit_hashes = [h.strip() for h in commits_stdout.strip().splitlines() if h.strip()]
     if not commit_hashes:
         return None
 
-    cochange_counter: Counter[str] = Counter()
     total_commits = len(commit_hashes)
 
-    for commit_hash in commit_hashes:
-        try:
-            files_result = subprocess.run(
-                ["git", "show", "--pretty=format:", "--name-only", commit_hash],
-                cwd=str(repo),
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            if files_result.returncode == 0:
-                changed = [f.strip() for f in files_result.stdout.strip().splitlines() if f.strip()]
-                other = [f for f in changed if f != file_path]
-                cochange_counter.update(other)
-        except (subprocess.TimeoutExpired, subprocess.SubprocessError, OSError):
+    show_stdout = _run_git_capture(
+        ["git", "show", "--name-only", "--pretty=format:%x00%H", *commit_hashes],
+        cwd=repo,
+        timeout=60,
+    )
+    if show_stdout is None:
+        return None
+
+    cochange_counter: Counter[str] = Counter()
+    for chunk in show_stdout.split("\x00"):
+        lines = [ln.strip() for ln in chunk.splitlines() if ln.strip()]
+        if not lines:
             continue
+        # First line is the commit hash; remaining lines are changed files.
+        other = [f for f in lines[1:] if f != file_path]
+        cochange_counter.update(other)
 
     if not cochange_counter:
         return None

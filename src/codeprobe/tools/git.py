@@ -80,7 +80,13 @@ def git_files_changed_together(
         except ValueError:
             return ToolResult.error(f"File path {file_path} is not within repo {repo}").to_json()
 
-    # Get commits that touched this file
+    # Two subprocesses regardless of history length, because
+    # `git log --name-only -- <pathspec>` filters the displayed filenames
+    # down to the pathspec (hiding co-changed files). Strategy: Step 1
+    # collects the hashes that touched the file; Step 2 batches them into
+    # a single `git show` to emit every commit's full file set separated
+    # by NUL markers. Layout of Step 2 output:
+    #   \x00<hash>\n<file1>\n<file2>\n...\x00<hash>\n<file1>\n...
     commits_cmd = [
         "git",
         "log",
@@ -106,25 +112,31 @@ def git_files_changed_together(
             note="No commits found for this file",
         ).to_json()
 
-    # Get files changed in each commit
-    cochange_counter: Counter[str] = Counter()
     total_commits = len(commit_hashes)
 
-    for commit_hash in commit_hashes:
-        files_cmd = [
-            "git",
-            "show",
-            "--pretty=format:",
-            "--name-only",
-            commit_hash,
-        ]
-        files_result = run_command(files_cmd, cwd=str(repo), timeout=30)
+    show_cmd = [
+        "git",
+        "show",
+        "--name-only",
+        "--pretty=format:%x00%H",
+        *commit_hashes,
+    ]
+    show_result = run_command(show_cmd, cwd=str(repo), timeout=60)
 
-        if files_result["status"] == "success":
-            changed_files = [f.strip() for f in files_result["stdout"].strip().split("\n") if f.strip()]
-            # Exclude the target file itself
-            other_files = [f for f in changed_files if f != file_path]
-            cochange_counter.update(other_files)
+    if show_result["status"] != "success":
+        return ToolResult.error(
+            f"Failed to read commit contents: {show_result['stderr']}",
+        ).to_json()
+
+    cochange_counter: Counter[str] = Counter()
+    for chunk in show_result["stdout"].split("\x00"):
+        lines = [ln.strip() for ln in chunk.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        # First line is the commit hash; remaining lines are changed files.
+        changed_files = lines[1:]
+        other_files = [f for f in changed_files if f != file_path]
+        cochange_counter.update(other_files)
 
     # Build ranked list
     cochanged_files = [
@@ -165,6 +177,11 @@ def git_file_history(
     Returns recent commits that touched the specified file, including
     commit messages which often explain the "why" behind changes.
 
+    Uses ``git log --follow`` so commits that touched the file under a
+    previous name (before a ``git mv`` rename) are included. Note that
+    ``--follow`` is a single-file operation: it only applies when exactly
+    one pathspec is provided (which this function always does).
+
     Args:
         repo_path: Absolute path to the repository root.
         file_path: Path to the file (relative to repo root or absolute).
@@ -196,6 +213,7 @@ def git_file_history(
         "git",
         "log",
         f"-n{limit}",
+        "--follow",
         "--pretty=format:%H|%ae|%as|%s",
         "--",
         file_path,

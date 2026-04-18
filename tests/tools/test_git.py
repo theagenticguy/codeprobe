@@ -1,8 +1,12 @@
 """Tests for git history tools.
 
-These tests use the actual git repository that this project lives in,
-providing real-world test coverage for git commands.
+Most tests in this file use isolated temporary git repositories created
+via the ``git_repo_factory`` fixture (see tests/conftest.py) so behavior
+is deterministic and independent of the surrounding repo. A handful of
+smoke tests still use the project's own repo for real-world coverage.
 """
+
+from __future__ import annotations
 
 import json
 from pathlib import Path
@@ -19,7 +23,7 @@ from codeprobe.tools.git import (
     git_recent_commits,
 )
 
-# Use the project's own repo for testing
+# Use the project's own repo for smoke-test coverage
 REPO_PATH = str(Path(__file__).parent.parent.parent.resolve())
 
 
@@ -201,3 +205,119 @@ class TestGitContributors:
 
         assert result["status"] == "success"
         assert result["total_commits"] <= 5
+
+
+class TestFilesChangedTogetherIsolated:
+    """Isolated tests for git_files_changed_together using the fixture."""
+
+    def test_files_changed_together_basic(
+        self,
+        git_repo_factory: pytest.FixtureFunction,  # type: ignore[attr-defined]
+    ) -> None:
+        """Three commits: [a,b], [a,c], [a] -> b and c each co-change once."""
+        repo = git_repo_factory(
+            [
+                {
+                    "files": {"a.py": "v1\n", "b.py": "v1\n"},
+                    "message": "add a and b",
+                },
+                {
+                    "files": {"a.py": "v2\n", "c.py": "v1\n"},
+                    "message": "touch a and add c",
+                },
+                {
+                    "files": {"a.py": "v3\n"},
+                    "message": "touch a alone",
+                },
+            ],
+        )
+
+        result = json.loads(git_files_changed_together(str(repo), "a.py", limit=100))
+
+        assert result["status"] == "success"
+        assert result["file_path"] == "a.py"
+        assert result["total_commits"] == 3
+
+        paths = {entry["path"]: entry for entry in result["cochanged_files"]}
+        assert set(paths.keys()) == {"b.py", "c.py"}
+        assert paths["b.py"]["count"] == 1
+        assert paths["c.py"]["count"] == 1
+        # 1/3 rounded to one decimal
+        assert paths["b.py"]["percentage"] == pytest.approx(33.3)
+        assert paths["c.py"]["percentage"] == pytest.approx(33.3)
+
+    def test_files_changed_together_no_commits(
+        self,
+        git_repo_factory: pytest.FixtureFunction,  # type: ignore[attr-defined]
+    ) -> None:
+        """A file with no history returns total_commits=0 and empty list."""
+        repo = git_repo_factory(
+            [
+                {"files": {"a.py": "v1\n"}, "message": "initial"},
+            ],
+        )
+
+        result = json.loads(
+            git_files_changed_together(str(repo), "does_not_exist.py", limit=10),
+        )
+
+        assert result["status"] == "success"
+        assert result["total_commits"] == 0
+        assert result["cochanged_files"] == []
+
+    def test_files_changed_together_output_contract(
+        self,
+        git_repo_factory: pytest.FixtureFunction,  # type: ignore[attr-defined]
+    ) -> None:
+        """Verify all top-level keys and types in the success payload."""
+        repo = git_repo_factory(
+            [
+                {
+                    "files": {"a.py": "v1\n", "b.py": "v1\n"},
+                    "message": "add a and b",
+                },
+                {
+                    "files": {"a.py": "v2\n", "b.py": "v2\n"},
+                    "message": "touch a and b",
+                },
+            ],
+        )
+
+        result = json.loads(git_files_changed_together(str(repo), "a.py", limit=50))
+
+        assert result["status"] == "success"
+        assert isinstance(result["file_path"], str)
+        assert isinstance(result["total_commits"], int)
+        assert isinstance(result["cochanged_files"], list)
+
+        for entry in result["cochanged_files"]:
+            assert isinstance(entry["path"], str)
+            assert isinstance(entry["count"], int)
+            assert isinstance(entry["percentage"], (int, float))
+            assert 0 <= entry["percentage"] <= 100
+
+
+class TestFileHistoryFollowRename:
+    """Verify --follow behavior for git_file_history."""
+
+    def test_file_history_follow_rename(
+        self,
+        git_repo_factory: pytest.FixtureFunction,  # type: ignore[attr-defined]
+    ) -> None:
+        """After a rename, history of the new name includes the pre-rename commit."""
+        repo = git_repo_factory(
+            [
+                {"files": {"a.py": "original\n"}, "message": "create a.py"},
+                {"rename": ("a.py", "b.py"), "message": "rename a.py to b.py"},
+                {"files": {"b.py": "modified\n"}, "message": "modify b.py"},
+            ],
+        )
+
+        result = json.loads(git_file_history(str(repo), "b.py", limit=10))
+
+        assert result["status"] == "success"
+        messages = [c["message"] for c in result["commits"]]
+        # Without --follow, only the last two commits would show up.
+        # --follow pulls in the original "create a.py" commit.
+        assert "create a.py" in messages
+        assert "modify b.py" in messages
