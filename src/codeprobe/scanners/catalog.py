@@ -27,7 +27,9 @@ class ScannerSpec:
         needs_src_dir: Whether the scanner accepts a ``src_dir`` parameter.
         sarif_native: Whether the tool outputs SARIF natively.
         install_cmd: How to install/invoke the tool (for availability checks).
-        category: Scanner category (lint, typecheck, sast, secrets, deps, complexity, dead-code, graph).
+        category: Scanner category (lint, typecheck, sast, secrets, deps, complexity, dead-code, graph, api).
+        contracts: API contract types this scanner applies to (e.g. ``"openapi"``).
+            Empty means no contract affinity.
         pre_commit_cmd: Command template for pre-commit hook (supports ``{staged_files}``, ``{src_dir}``).
         pre_commit_glob: Glob pattern to filter staged files for the pre-commit hook.
         pre_commit_stage_fixed: Whether lefthook should re-stage files fixed by the pre-commit command.
@@ -42,6 +44,7 @@ class ScannerSpec:
     sarif_native: bool
     install_cmd: str
     category: str
+    contracts: frozenset[str] = frozenset()
     pre_commit_cmd: str | None = None
     pre_commit_glob: str | None = None
     pre_commit_stage_fixed: bool = False
@@ -186,6 +189,16 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         "checkov",
         "sast",
     ),
+    "docker_compose": ScannerSpec(
+        "docker_compose",
+        "codeprobe.scanners.docker_compose",
+        frozenset(),
+        frozenset({"docker"}),
+        needs_src_dir=False,
+        sarif_native=True,
+        install_cmd="checkov",
+        category="sast",
+    ),
     "tflint": ScannerSpec(
         "tflint",
         "codeprobe.scanners.tflint",
@@ -217,6 +230,19 @@ SCANNER_CATALOG: dict[str, ScannerSpec] = {
         "trivy",
         "sast",
         pre_push_cmd='trivy fs --severity HIGH,CRITICAL . || echo "Trivy found vulnerabilities (informational)"',
+    ),
+    # API contracts
+    "openapi": ScannerSpec(
+        "openapi",
+        "codeprobe.scanners.openapi",
+        frozenset(),
+        frozenset(),
+        needs_src_dir=False,
+        sarif_native=True,
+        install_cmd="npx @stoplight/spectral-cli",
+        category="api",
+        contracts=frozenset({"openapi", "swagger"}),
+        pre_push_cmd="spectral lint --fail-severity error openapi.yaml 2>/dev/null || true",
     ),
     # Dependency scanners
     "grype": ScannerSpec("grype", "codeprobe.scanners.grype", frozenset(), frozenset(), False, True, "grype", "deps"),
@@ -258,8 +284,18 @@ def _validate_scanner_names(names: list[str]) -> None:
         raise KeyError(msg)
 
 
-def _matches_profile(spec: ScannerSpec, profile_langs: set[str], profile_iac: set[str]) -> bool:
-    """Check whether a scanner spec matches the given profile languages/IaC types."""
+def _matches_profile(
+    spec: ScannerSpec,
+    profile_langs: set[str],
+    profile_iac: set[str],
+    profile_contracts: set[str],
+) -> bool:
+    """Check whether a scanner spec matches the given profile languages/IaC types/contracts."""
+    # Contract-specific scanners (e.g. OpenAPI/spectral) match only when the
+    # profile has a discovered contract of the right kind. They should not be
+    # treated as cross-language even though ``languages`` is empty.
+    if spec.contracts:
+        return bool(spec.contracts & profile_contracts)
     # Cross-language scanners (empty languages) always match
     if not spec.languages:
         return True
@@ -302,11 +338,12 @@ def select_scanners(
     disabled_set = set(disabled) if disabled else set()
     profile_langs = set(profile.languages)
     profile_iac = set(profile.iac_types)
+    profile_contracts = set(profile.contracts)
 
     selected = [
         spec
         for name, spec in SCANNER_CATALOG.items()
-        if name not in disabled_set and _matches_profile(spec, profile_langs, profile_iac)
+        if name not in disabled_set and _matches_profile(spec, profile_langs, profile_iac, profile_contracts)
     ]
 
     # Add extras

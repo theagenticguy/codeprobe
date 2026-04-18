@@ -103,6 +103,10 @@ class ProjectProfile(FrozenModel):
     languages: list[str] = Field(default_factory=list, description="Detected programming languages.")
     frameworks: list[str] = Field(default_factory=list, description="Detected frameworks and libraries.")
     iac_types: list[str] = Field(default_factory=list, description="Detected IaC types (terraform, docker, cdk, etc.).")
+    contracts: list[str] = Field(
+        default_factory=list,
+        description="Detected API contract types (openapi, swagger).",
+    )
     manifest_files: list[str] = Field(default_factory=list, description="Found manifest/build files.")
     src_dirs: dict[str, str] = Field(
         default_factory=dict,
@@ -138,13 +142,17 @@ def detect_project(repo_path: Path) -> ProjectProfile:
     # 4. Detect IaC types
     iac_types = _detect_iac(repo, languages)
 
-    # 5. Auto-detect source directories
+    # 5. Detect API contracts (OpenAPI / Swagger)
+    contracts = _detect_openapi(repo)
+
+    # 6. Auto-detect source directories
     src_dirs = _detect_src_dirs(repo)
 
     profile = ProjectProfile(
         languages=sorted(languages),
         frameworks=sorted(frameworks),
         iac_types=sorted(iac_types),
+        contracts=contracts,
         manifest_files=sorted(manifest_files),
         src_dirs=src_dirs,
     )
@@ -366,6 +374,45 @@ def _is_kubernetes_manifest(yaml_path: Path) -> bool:
         return False
     else:
         return "apiVersion:" in content and "kind:" in content
+
+
+def _detect_openapi(repo_path: Path) -> list[str]:
+    """Detect API contract types by scanning repo root, ``docs/``, ``api/``.
+
+    Args:
+        repo_path: Root of the repository.
+
+    Returns:
+        Sorted list of detected contract types (``"openapi"`` and/or ``"swagger"``).
+    """
+    found: set[str] = set()
+    for d in (repo_path, repo_path / "docs", repo_path / "api"):
+        if not d.is_dir():
+            continue
+        for ext in ("*.yaml", "*.yml", "*.json"):
+            for p in d.glob(ext):
+                kind = _openapi_kind(p)
+                if kind:
+                    found.add(kind)
+    return sorted(found)
+
+
+def _openapi_kind(path: Path) -> str | None:
+    """Return ``"openapi"`` for v3, ``"swagger"`` for v2, ``None`` otherwise.
+
+    Args:
+        path: File to inspect.
+    """
+    try:
+        with path.open(encoding="utf-8", errors="ignore") as f:
+            chunk = f.read(2048)
+    except OSError:
+        return None
+    if '"openapi":' in chunk or any(line.strip().startswith("openapi:") for line in chunk.splitlines()):
+        return "openapi"
+    if '"swagger":' in chunk or any(line.strip().startswith("swagger:") for line in chunk.splitlines()):
+        return "swagger"
+    return None
 
 
 def _detect_src_dirs(repo: Path) -> dict[str, str]:

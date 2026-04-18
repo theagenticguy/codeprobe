@@ -9,6 +9,7 @@ syft = "latest"
 trivy = "latest"
 uv = "latest"
 "npm:gitnexus" = "1.6.2"
+"npm:@stoplight/spectral-cli" = "6.15.0"
 "aqua:betterleaks/betterleaks" = "latest"
 
 [env]
@@ -52,6 +53,10 @@ run = "uv run pytest -v"
 [tasks."test:coverage"]
 description = "Run Python tests with coverage"
 run = "uv run pytest --cov=src/codeprobe --cov-report=term-missing:skip-covered --cov-report=xml:coverage.xml --cov-branch"
+
+[tasks."test:skills"]
+description = "Run skill-definition validation tests"
+run = "uv run pytest tests/skills/ -v"
 
 # --- Shared meta-tasks ---
 
