@@ -44,9 +44,9 @@ updates:
           - minor
           - patch
 
-  # ── npm (ui/) ──────────────────────────────────────────────
+  # ── npm (docs/) ──────────────────────────────────────────────
   - package-ecosystem: npm
-    directory: /ui
+    directory: /docs
     schedule:
       interval: weekly
       day: monday
