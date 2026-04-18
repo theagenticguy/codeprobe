@@ -1,6 +1,6 @@
 ---
 name: codeprobe-interpret
-description: "Interpret codeprobe scan results and produce a structured report. Use when user says 'interpret scan', 'explain findings', 'what did the scan find', 'scan report', 'show scan results', 'analyze SARIF', 'explain the errors', 'code quality report', 'what are the issues', or 'summarize findings'."
+description: "Interpret `.codeprobe/scan.sarif` and produce a layered human-readable findings report (Layer 1 dashboard, Layer 2 source explanations, Layer 3 execution flow risk, Layer 4 remediation previews). Use when the user asks to 'interpret scan', 'explain findings', or 'what did the scan find'. DO NOT use when `.codeprobe/scan.sarif` is absent — run codeprobe-probe or `uv run codeprobe scan .` first. DO NOT use for running the scan itself — this skill only reads existing artifacts."
 ---
 
 # Interpret Codeprobe Scan Results
@@ -58,13 +58,15 @@ For all layer templates, examples, and output format, consult **`references/repo
 | 1 | Dashboard | Yes | Count findings, build tables, cross-reference hotspots |
 | 2 | Deep Finding Analysis | Yes | Read source at each critical finding location, explain what the code does, why it was flagged, what breaks |
 | 3 | Execution Flow Risk | When GitNexus available + security/complexity/type findings | Query graph for execution flows, trace call chains from entry points to vulnerable code, compute severity amplifiers |
-| 4 | Remediation Previews | When user asks, or proactively for error-level security findings | Read full function, draft minimal before/after fix, check caller impact via graph |
+| 4 | Remediation Previews | Auto-produce Layer 4 for the top 3 findings that are BOTH (a) error-level AND (b) in files with blast_radius >= 20 (per GitNexus impact). For findings not matching both criteria, produce Layer 4 only when the user explicitly requests remediation. | Read full function, draft minimal before/after fix, check caller impact via graph |
 
 ### Layer Descriptions
 
 **Layer 1 — Dashboard**: Executive summary, findings table by tool/category/severity, risk hotspots table. This is the "at a glance" view.
 
 **Layer 2 — Deep Finding Analysis**: For each critical finding, **read the actual source file** at the reported line (~10 lines of context). Explain: (1) what the code does, (2) why the scanner flagged it, (3) what could go wrong — concrete consequence, not abstract risk. This is what separates an agent from a SARIF pretty-printer.
+
+Layer 2 source quotes: 8-12 lines centered on the finding location, never more than 30 lines. Quote bounds must include enough context to explain the finding without drowning the report.
 
 **Layer 3 — Execution Flow Risk**: For the riskiest findings, trace execution flows via GitNexus. Show which entry points reach the vulnerable code, the call chain from entry to finding, blast radius of upstream dependents, and a severity amplifier based on whether the path is public-facing or internal. Skip for low-severity lint issues.
 
@@ -105,3 +107,7 @@ The report structure aligns with models in `src/codeprobe/models/output.py`:
 - `CodeHealthMetrics` -- duplication_percentage, unused_symbol_count, code_smell_count
 - `ArchitecturalRisk` -- description, severity, location, mitigation
 - `ChangeVerdict` -- verdict tier (auto_merge/single_review/dual_review/expert_review/block) with signals
+
+## Acceptance
+
+Success = the report renders Layer 1 + Layer 2 at minimum; Layer 3 fires when GitNexus is available and security/complexity/type findings are present; Layer 4 fires for the top 3 findings that are both error-level and in files with `blast_radius >= 20` (or when the user explicitly requests remediation); every Layer 2 source quote is 8-12 lines (30 max) centered on the finding location; and the closing punch list references which layer provided each recommendation.

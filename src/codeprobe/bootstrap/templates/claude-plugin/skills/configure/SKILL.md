@@ -1,6 +1,6 @@
 ---
 name: codeprobe-configure
-description: "Configure codeprobe static analysis for a repository. Use when user says 'configure codeprobe', 'set up scanning', 'initialize codeprobe', 'what scanners should I use', 'set up static analysis', 'configure linting', 'set up code quality', or 'what tools do I need'."
+description: "Generate `.codeprobe.toml` and recommend scanner/tool configuration for a repository based on detected languages, frameworks, and IaC types. Use when the user says 'configure codeprobe', 'what scanners should I use', or 'initialize codeprobe'. DO NOT use when `.codeprobe.toml` already exists and the user has not asked to regenerate or reconfigure it — edit the existing file directly. DO NOT use for running scans — use codeprobe-probe or the `/probe` command."
 ---
 
 # Configure Codeprobe
@@ -207,3 +207,7 @@ After configuration:
 3. Use `/probe` for a full scan-and-interpret cycle
 4. Use `/interpret` to analyze existing scan results
 5. Set up CI/CD with `uv run codeprobe ci-init .` for automated PR verdicts
+
+## Acceptance
+
+Success = `.codeprobe.toml` exists at the repository root with `[project]` and `[scanners]` sections that reflect the detected `ProjectProfile`; `uv run codeprobe check` lists the required tools; and the user has a clear list of recommended `mise.toml` / `pyproject.toml` / `biome.json` entries for any missing tools.

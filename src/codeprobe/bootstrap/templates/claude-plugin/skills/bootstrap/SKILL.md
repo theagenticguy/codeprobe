@@ -1,6 +1,6 @@
 ---
 name: codeprobe-bootstrap
-description: "This skill should be used when the user asks to 'bootstrap a project', 'set up the full developer experience', 'set up codeprobe for a new project', 'generate lefthook hooks', 'install the codeprobe plugin', 'set up git hooks for scanning', 'bootstrap CI/CD for codeprobe', 'set up code review automation', or mentions bootstrapping a project with codeprobe, lefthook, GitNexus, or Claude Code integration."
+description: "Bootstrap the full codeprobe developer experience for a repository, producing `.codeprobe.toml`, `lefthook.yml`, CI workflows, `.claude/plugins/codeprobe/`, GitNexus graph, and a merged `CLAUDE.md` section. Use when the user asks to 'bootstrap a project', 'set up codeprobe', or 'install the codeprobe plugin'. DO NOT use when the repository is already bootstrapped and the drift check passes — use the individual stage commands (`codeprobe init`, `codeprobe ci-init`) for targeted regeneration instead. DO NOT use for interpretation of existing scan results — use codeprobe-interpret."
 ---
 
 # Codeprobe Bootstrap
@@ -116,3 +116,7 @@ lefthook run pre-commit
 # Run scan
 uv run codeprobe scan .
 ```
+
+## Acceptance
+
+Success = `.codeprobe.toml`, `lefthook.yml`, and `.claude/plugins/codeprobe/` all exist; `CLAUDE.md` contains a section bounded by `<!-- codeprobe:start -->` / `<!-- codeprobe:end -->`; `lefthook run pre-commit` exits 0 on a clean tree; and `uv run codeprobe scan .` produces `.codeprobe/scan.sarif` with at least one run entry.

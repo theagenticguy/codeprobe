@@ -1,6 +1,6 @@
 ---
 name: codeprobe-document
-description: "Generate comprehensive, cross-linked codebase documentation (33 markdown files across 8 subdirectories). Use this skill when the user asks to 'document this codebase', 'generate docs', 'create documentation', 'build a documentation directory', 'generate codebase docs', 'document the architecture', 'create docs like ATXDocumentation', or mentions generating a comprehensive documentation suite for a repository. Also trigger when the user says '/document', 'write up this repo', or 'explain this codebase in docs'."
+description: "Generate a comprehensive, cross-linked codebase documentation directory at `.codeprobe/docs/` (33 markdown files across 8 subdirectories, with Mermaid diagrams and source-level citations). Use when the user asks to 'document this codebase', 'generate docs', or 'create documentation'. DO NOT use for single-section updates — pass `--section <name>` or edit the target file directly. DO NOT use if `.codeprobe/heuristic_summary.json` is absent — run `uv run codeprobe index .` first to produce the required artifacts."
 allowed-tools:
   - Bash
   - Read
@@ -334,3 +334,7 @@ For the complete data-source-to-document routing table, consult **`references/da
 - **`references/document-templates.md`** — Structural templates for all output files
 - **`references/cross-reference-spec.md`** — Cross-linking rules and "See also" generation
 - **`references/mermaid-patterns.md`** — Mermaid diagram templates per diagram type
+
+## Acceptance
+
+Success = 33 markdown files exist under the output directory (default `.codeprobe/docs/`), every file is greater than 500 bytes, `README.md` cross-links resolve to real files, every non-diagram document ends with a `See also` footer linking 3-5 related docs, and `.docmeta.json` records generation timestamps and data sources for each section.
