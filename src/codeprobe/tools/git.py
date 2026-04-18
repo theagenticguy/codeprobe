@@ -5,21 +5,27 @@ This module provides tools for extracting contextual information from git histor
 - Commit history and messages
 - Diffs for understanding code evolution
 - Blame information for authorship context
+- Temporal signals (commit types, decay-weighted churn, bus factor, etc.)
 
 These tools help understand:
 - Which files are coupled (change together frequently)
 - How code has evolved over time
 - Who has worked on what areas
 - The intent behind changes (via commit messages)
+- How risk concentrates in files over time
 """
 
 from __future__ import annotations
 
+import datetime
+import math
 import re
-from collections import Counter
+import subprocess
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from loguru import logger
 
 from .shell import ToolResult, run_command
@@ -735,3 +741,731 @@ def git_contributors(
         total_commits=total_commits,
         contributor_count=len(contributors),
     ).to_json()
+
+
+# --------------------------------------------------------------------------- #
+# Temporal signals (W2A)
+#
+# Twelve deterministic signals computed from git history without LLM
+# invocations. One orchestration function (``compute_temporal_signals``)
+# shares a single ``git log`` dump across most signal families to keep
+# subprocess count O(1) in the number of files.
+# --------------------------------------------------------------------------- #
+
+# Conventional Commits type prefix (subject line only).
+CC_RE = re.compile(
+    r"^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)"
+    r"(?:\([\w\.\-/]+\))?(!)?: .+",
+)
+
+# Revert detection patterns.
+_REVERT_SUBJECT_RE = re.compile(r'^Revert ".+"')
+_REVERT_BODY_RE = re.compile(r"^This reverts commit ([0-9a-f]{7,40})\b", re.MULTILINE)
+_REVERT_REFERENCE_RE = re.compile(
+    r"This reverts commit [0-9a-f]{7,40} \(.+, \d{4}-\d{2}-\d{2}\)",
+)
+
+# Co-authored-by trailer.
+_COAUTHOR_RE = re.compile(
+    r"^Co-authored-by:\s*.+?<([^>]+)>\s*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+# Risk keywords (case-insensitive).
+_RISK_KEYWORD_RE = re.compile(
+    r"\b(hotfix|urgent|rollback|broken|oops|fixup|WIP|emergency)\b",
+    re.IGNORECASE,
+)
+
+# Test filename recognition (for signal 8 self-pairing).
+_TEST_FILE_RE = re.compile(
+    r"(^|/)(tests?/|__tests__/)"  # under a tests/ directory
+    r"|(^|/)test_[^/]+\.py$"  # python test_*.py
+    r"|_test\.(py|go|ts|tsx|js|jsx)$"  # *_test.py/go/ts
+    r"|\.test\.(ts|tsx|js|jsx)$"  # foo.test.ts
+    r"|\.spec\.(ts|tsx|js|jsx)$"  # foo.spec.ts
+    r"|Test\.java$",  # FooTest.java
+)
+
+# Field separator inside the header pass. Git guarantees commit
+# messages don't contain raw null bytes, so %x00 is safe.
+_FIELD_SEP = "\x00"
+# Sentinel line marking each commit boundary in the files pass.
+_FILES_MARKER = "___CPROBE_COMMIT___"
+
+
+def _run_git(cmd: list[str], cwd: Path, timeout: int = 120) -> str | None:
+    """Run a git command and return stdout, or None on any failure.
+
+    Args:
+        cmd: Git command and arguments.
+        cwd: Working directory.
+        timeout: Timeout in seconds.
+
+    Returns:
+        stdout string on success, None on any failure (empty repo, timeout, etc.).
+    """
+    try:
+        result = subprocess.run(
+            cmd,
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (subprocess.TimeoutExpired, subprocess.SubprocessError, OSError) as e:
+        logger.debug(f"git subprocess failed: {' '.join(cmd[:3])} -> {e}")
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def _gini(counts: list[int]) -> float:
+    """Compute the Gini coefficient of a list of non-negative counts.
+
+    Uses the canonical pairwise mean-absolute-difference formula:
+
+        G = sum_i sum_j |x_i - x_j| / (2 * n^2 * mean)
+
+    Returns 0.0 for empty input or all-zero input (perfect equality).
+
+    Args:
+        counts: Non-negative integer counts (e.g., commits per author).
+
+    Returns:
+        Gini coefficient in [0.0, 1.0]. Higher = more inequality.
+    """
+    if not counts or sum(counts) == 0:
+        return 0.0
+    x = np.sort(np.asarray(counts, dtype=float))
+    n = len(x)
+    return float(np.sum(np.abs(np.subtract.outer(x, x))) / (2 * n**2 * x.mean()))
+
+
+def _paired_test_file(path: str) -> str | None:
+    """Predict the test file that pairs with a source file.
+
+    Covers Python, JS/TS, Go, and Java conventions. Returns None if no
+    canonical pairing applies (e.g. the file already looks like a test).
+
+    Args:
+        path: Source file path relative to repo root.
+
+    Returns:
+        Predicted test file path, or None.
+    """
+    p = Path(path)
+    stem = p.stem
+    ext = p.suffix
+
+    if _TEST_FILE_RE.search(path):
+        return None
+
+    if ext == ".py":
+        return f"tests/test_{stem}.py"
+    if ext in {".ts", ".tsx", ".js", ".jsx"}:
+        return str(p.with_name(f"{stem}.test{ext}"))
+    if ext == ".go":
+        return str(p.with_name(f"{stem}_test.go"))
+    if ext == ".java":
+        return str(p.with_name(f"{stem}Test.java"))
+    return None
+
+
+def _paired_candidates(path: str) -> list[str]:
+    """Return all reasonable test-file candidates for a source path.
+
+    A commit that touches any of the candidates counts as a test-paired commit.
+
+    Args:
+        path: Source file path relative to repo root.
+
+    Returns:
+        List of candidate test paths (may be empty).
+    """
+    p = Path(path)
+    stem = p.stem
+    ext = p.suffix
+    if _TEST_FILE_RE.search(path):
+        return []
+
+    if ext == ".py":
+        parts = p.parts
+        # tests/test_foo.py or tests/<pkg>/test_foo.py
+        candidates = [
+            f"tests/test_{stem}.py",
+            str(p.with_name(f"test_{stem}.py")),
+            str(p.with_name(f"{stem}_test.py")),
+        ]
+        # tests/<pkg>/test_foo.py — strip leading "src" if present
+        rel_parts = [part for part in parts[:-1] if part != "src"]
+        if rel_parts:
+            candidates.append("tests/" + "/".join([*rel_parts, f"test_{stem}.py"]))
+        return candidates
+    if ext in {".ts", ".tsx", ".js", ".jsx"}:
+        return [
+            str(p.with_name(f"{stem}.test{ext}")),
+            str(p.with_name(f"{stem}.spec{ext}")),
+            f"tests/{stem}.test{ext}",
+            f"tests/{stem}.spec{ext}",
+        ]
+    if ext == ".go":
+        return [str(p.with_name(f"{stem}_test.go"))]
+    if ext == ".java":
+        return [str(p.with_name(f"{stem}Test.java"))]
+    return []
+
+
+class _CommitRecord:
+    """One parsed commit from the shared log dump.
+
+    Attributes:
+        sha: Full commit hash.
+        subject: First line of commit message.
+        body: Remaining message (may be empty).
+        ct: Committer timestamp (UNIX seconds).
+        email: Author email.
+        files: Changed file paths (post-rename path for R entries).
+        cc_type: Conventional-commit type keyword or None.
+        is_merge: True if this is a merge commit.
+    """
+
+    __slots__ = ("body", "cc_type", "ct", "email", "files", "is_merge", "sha", "subject")
+
+    def __init__(
+        self,
+        sha: str,
+        subject: str,
+        body: str,
+        ct: int,
+        email: str,
+        files: list[str],
+        *,
+        is_merge: bool,
+    ) -> None:
+        self.sha = sha
+        self.subject = subject
+        self.body = body
+        self.ct = ct
+        self.email = email
+        self.files = files
+        self.is_merge = is_merge
+        m = CC_RE.match(subject)
+        self.cc_type = m.group(1) if m else None
+
+
+def _parse_header_dump(stdout: str) -> dict[str, dict[str, Any]]:
+    """Parse the ``-z`` header dump into a sha -> fields mapping.
+
+    Format per record (NUL-terminated by ``-z``):
+        ``sha\\x00subject\\x00body\\x00ct\\x00email\\x00parents``
+
+    Git guarantees raw NUL bytes never appear inside commit messages,
+    so splitting on ``\\x00`` is safe. The final record may or may not
+    end with a trailing NUL — empty splits are dropped.
+
+    Args:
+        stdout: Raw log output.
+
+    Returns:
+        Mapping from commit SHA to ``{subject, body, ct, email, parents}``.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    if not stdout:
+        return out
+
+    # -z separates each record with a NUL. We request 6 fields joined by
+    # NUL, so every record block spans exactly 6 NUL-separated fields.
+    fields = stdout.split(_FIELD_SEP)
+    _per_record = 6
+    i = 0
+    while i + _per_record <= len(fields):
+        sha, subject, body, ct_s, email, parents = fields[i : i + _per_record]
+        # The first field of the very first record may have a leading
+        # newline; subsequent records will be prefixed with the trailing
+        # newline from the previous record's last field. Strip.
+        sha = sha.strip("\n")
+        parents = parents.strip("\n")
+        if not sha:
+            i += _per_record
+            continue
+        try:
+            ct = int(ct_s.strip())
+        except ValueError:
+            i += _per_record
+            continue
+        out[sha] = {
+            "subject": subject,
+            "body": body,
+            "ct": ct,
+            "email": email.strip(),
+            "parents": parents,
+        }
+        i += _per_record
+    return out
+
+
+def _parse_files_dump(stdout: str) -> dict[str, list[str]]:
+    """Parse the ``--name-status`` dump into a sha -> files mapping.
+
+    Each commit block begins with a line of the form ``<marker><sha>``
+    followed by tab-separated name-status lines. Rename entries
+    (``R<similarity>\\told\\tnew``) record the post-rename path.
+
+    Args:
+        stdout: Raw log output.
+
+    Returns:
+        Mapping from commit SHA to list of changed file paths.
+    """
+    out: dict[str, list[str]] = {}
+    if not stdout:
+        return out
+
+    current_sha: str | None = None
+    for raw in stdout.splitlines():
+        line = raw.rstrip("\n")
+        if not line:
+            continue
+        if line.startswith(_FILES_MARKER):
+            current_sha = line[len(_FILES_MARKER) :].strip()
+            out.setdefault(current_sha, [])
+            continue
+        if current_sha is None:
+            continue
+        cols = line.split("\t")
+        status = cols[0]
+        _min_rename_cols = 3
+        if status.startswith(("R", "C")) and len(cols) >= _min_rename_cols:
+            out[current_sha].append(cols[2])
+        elif len(cols) >= 2:
+            out[current_sha].append(cols[1])
+    return out
+
+
+def _collect_log_dump(repo: Path, since_days: int) -> list[_CommitRecord]:
+    """Run the shared ``git log`` dumps and build commit records.
+
+    Uses TWO subprocess calls: one ``-z`` header dump and one
+    ``--name-status`` dump. This preserves O(1) subprocess count per
+    signal-family and avoids parsing ambiguity caused by newlines in
+    commit bodies.
+
+    Args:
+        repo: Repo root.
+        since_days: Lookback window in days (applied via ``--since``).
+
+    Returns:
+        Parsed list of commit records ordered newest-first (git default).
+    """
+    # Use git's ``%x00`` placeholder to emit NUL bytes — we can't pass
+    # raw NUL through Python subprocess argv.
+    header_fmt = "%H%x00%s%x00%b%x00%ct%x00%ae%x00%P"
+    header_stdout = _run_git(
+        [
+            "git",
+            "log",
+            "--all",
+            f"--since={since_days}.days.ago",
+            "-z",
+            f"--format={header_fmt}",
+        ],
+        repo,
+        timeout=120,
+    )
+    if header_stdout is None:
+        return []
+
+    files_stdout = _run_git(
+        [
+            "git",
+            "log",
+            "--all",
+            f"--since={since_days}.days.ago",
+            "--name-status",
+            f"--format={_FILES_MARKER}%H",
+        ],
+        repo,
+        timeout=120,
+    )
+    if files_stdout is None:
+        return []
+
+    headers = _parse_header_dump(header_stdout)
+    file_map = _parse_files_dump(files_stdout)
+
+    records: list[_CommitRecord] = []
+    for sha, hdr in headers.items():
+        files = file_map.get(sha, [])
+        is_merge = len(hdr["parents"].split()) > 1
+        records.append(
+            _CommitRecord(
+                sha=sha,
+                subject=hdr["subject"],
+                body=hdr["body"],
+                ct=hdr["ct"],
+                email=hdr["email"],
+                files=files,
+                is_merge=is_merge,
+            ),
+        )
+    return records
+
+
+def _rename_history(repo: Path, path: str) -> list[dict[str, Any]]:
+    """Collect rename entries for a single file via ``git log --follow``.
+
+    Args:
+        repo: Repo root.
+        path: File path relative to repo root.
+
+    Returns:
+        List of ``{"old": ..., "new": ..., "similarity": int}`` entries.
+    """
+    stdout = _run_git(
+        ["git", "log", "--follow", "--name-status", "--format=", "--", path],
+        repo,
+        timeout=30,
+    )
+    if not stdout:
+        return []
+    renames: list[dict[str, Any]] = []
+    _min_rename_cols = 3
+    for raw in stdout.splitlines():
+        line = raw.strip()
+        if not line or not line.startswith(("R", "C")):
+            continue
+        cols = line.split("\t")
+        if len(cols) < _min_rename_cols:
+            continue
+        status = cols[0]
+        try:
+            similarity = int(status[1:]) if len(status) > 1 else 100
+        except ValueError:
+            similarity = 100
+        renames.append({"old": cols[1], "new": cols[2], "similarity": similarity})
+    return renames
+
+
+def _branch_divergence(repo: Path, base_branch: str) -> dict[str, Any]:
+    """Compute ahead/behind counts and changed files for each remote branch.
+
+    Degrades gracefully when no remote refs are fetched (shallow clones,
+    local-only repos, CI without ``git fetch --all``).
+
+    Args:
+        repo: Repo root.
+        base_branch: Local base branch name (default ``main``).
+
+    Returns:
+        Dict with ``base``, ``branches`` list, and optional ``note`` field.
+    """
+    out: dict[str, Any] = {"base": base_branch, "branches": []}
+
+    refs_stdout = _run_git(
+        ["git", "for-each-ref", "--format=%(refname:short)", "refs/remotes/"],
+        repo,
+        timeout=15,
+    )
+    if refs_stdout is None:
+        out["note"] = "no fetched remotes -- run git fetch --all for branch divergence signals"
+        return out
+
+    refs = [r.strip() for r in refs_stdout.splitlines() if r.strip()]
+    # Skip HEAD symrefs like "origin/HEAD" and bare remote roots (``origin``)
+    # which resolve to the remote's default branch — already covered by the
+    # corresponding named branch ref.
+    refs = [r for r in refs if not r.endswith("/HEAD") and "/" in r]
+
+    if not refs:
+        out["note"] = "no fetched remotes -- run git fetch --all for branch divergence signals"
+        return out
+
+    branches: list[dict[str, Any]] = []
+    for ref in refs:
+        rev_stdout = _run_git(
+            ["git", "rev-list", "--left-right", "--count", f"{base_branch}...{ref}"],
+            repo,
+            timeout=15,
+        )
+        if rev_stdout is None:
+            continue
+        parts = rev_stdout.strip().split()
+        _rev_list_cols = 2
+        if len(parts) != _rev_list_cols:
+            continue
+        try:
+            behind = int(parts[0])
+            ahead = int(parts[1])
+        except ValueError:
+            continue
+
+        files_stdout = _run_git(
+            ["git", "log", f"{base_branch}..{ref}", "--name-only", "--format="],
+            repo,
+            timeout=30,
+        )
+        overlap_files: list[str] = []
+        if files_stdout:
+            seen: set[str] = set()
+            for raw in files_stdout.splitlines():
+                fp = raw.strip()
+                if fp and fp not in seen:
+                    seen.add(fp)
+                    overlap_files.append(fp)
+
+        branches.append(
+            {
+                "name": ref,
+                "ahead": ahead,
+                "behind": behind,
+                "overlap_files": overlap_files[:100],
+            },
+        )
+
+    out["branches"] = branches
+    return out
+
+
+def _per_file_signals(
+    records: list[_CommitRecord],
+    repo: Path,
+    half_life_days: int,
+) -> list[dict[str, Any]]:
+    """Compute per-file temporal signals from the shared commit dump.
+
+    Args:
+        records: Parsed commit records (chronologically ordered).
+        repo: Repo root (for the per-file rename call).
+        half_life_days: Exponential decay half-life in days.
+
+    Returns:
+        List of per-file signal dicts matching the git_temporal.json schema.
+    """
+    now = datetime.datetime.now(tz=datetime.UTC).timestamp()
+    lam = math.log(2) / half_life_days
+
+    # Aggregators keyed by file path.
+    types: dict[str, Counter[str]] = defaultdict(Counter)
+    decayed: dict[str, float] = defaultdict(float)
+    revert_count: dict[str, int] = defaultdict(int)
+    coauthors: dict[str, set[str]] = defaultdict(set)
+    keywords: dict[str, set[str]] = defaultdict(set)
+    authors: dict[str, Counter[str]] = defaultdict(Counter)
+    timestamps: dict[str, list[int]] = defaultdict(list)
+    total_commits: Counter[str] = Counter()
+    last_fix_ts: dict[str, int] = {}
+    author_last_ts: dict[str, dict[str, int]] = defaultdict(dict)
+
+    # Commit history per file (chronological order, for signal 2).
+    non_merge_history: dict[str, list[_CommitRecord]] = defaultdict(list)
+
+    # Test-ratio helpers: per file, count commits that also touch a paired test.
+    # First pass builds a map of file -> set of commit SHAs touching it.
+    commits_touching: dict[str, set[str]] = defaultdict(set)
+
+    # Git log is newest-first — iterate reversed for chronological order.
+    for rec in reversed(records):
+        is_revert_subj = bool(_REVERT_SUBJECT_RE.match(rec.subject))
+        is_revert_body = bool(
+            _REVERT_BODY_RE.search(rec.body) or _REVERT_REFERENCE_RE.search(rec.body),
+        )
+        is_revert = is_revert_subj or is_revert_body
+
+        coauthor_emails = {m.group(1).lower() for m in _COAUTHOR_RE.finditer(rec.body)}
+        keyword_hits = {m.group(1).lower() for m in _RISK_KEYWORD_RE.finditer(f"{rec.subject}\n{rec.body}")}
+
+        weight = math.exp(-lam * max(0.0, (now - rec.ct) / 86400.0))
+
+        for path in rec.files:
+            commits_touching[path].add(rec.sha)
+            total_commits[path] += 1
+            if rec.cc_type:
+                types[path][rec.cc_type] += 1
+            if is_revert:
+                revert_count[path] += 1
+            decayed[path] += weight
+            coauthors[path].update(coauthor_emails)
+            keywords[path].update(keyword_hits)
+            authors[path][rec.email] += 1
+            timestamps[path].append(rec.ct)
+            if rec.email:
+                author_last_ts[path][rec.email] = max(
+                    author_last_ts[path].get(rec.email, 0),
+                    rec.ct,
+                )
+            if rec.cc_type == "fix":
+                last_fix_ts[path] = max(last_fix_ts.get(path, 0), rec.ct)
+            if not rec.is_merge:
+                non_merge_history[path].append(rec)
+
+    results: list[dict[str, Any]] = []
+    for path in sorted(total_commits.keys()):
+        # Signal 2: fix-follow-feat within 48h, using non-merge history only.
+        hist = non_merge_history[path]
+        fix_events = [r for r in hist if r.cc_type == "fix"]
+        fix_after_feat = 0
+        _48h = 48 * 3600
+        for f in fix_events:
+            # Find the most recent prior feat within 48h on the same file.
+            prior_feats = [r for r in hist if r.cc_type == "feat" and r.ct < f.ct and (f.ct - r.ct) <= _48h]
+            if prior_feats:
+                fix_after_feat += 1
+        fix_density = round(fix_after_feat / len(fix_events), 3) if fix_events else 0.0
+
+        # Signal 4: bus factor via Gini over last-year authors.
+        author_counts = list(authors[path].values())
+        n = len(author_counts)
+        if n == 0:
+            bus_factor = 1
+        else:
+            g = _gini(author_counts)
+            bus_factor = 1 + round((1.0 - g) * n)
+
+        # Signal 8: test-to-code commit ratio using path pairing.
+        ratio = 0.0
+        if _TEST_FILE_RE.search(path):
+            ratio = 1.0
+        else:
+            candidates = _paired_candidates(path)
+            src_commits = commits_touching[path]
+            test_commits: set[str] = set()
+            for cand in candidates:
+                test_commits.update(commits_touching.get(cand, set()))
+            paired_commits = src_commits & test_commits
+            total = len(src_commits) + len(test_commits - src_commits)
+            if total > 0:
+                ratio = round(len(paired_commits) / total, 3)
+
+        # Signal 10: commit interval gaps.
+        ts_sorted = sorted(timestamps[path])
+        max_gap_days = 0
+        avg_gap_days = 0.0
+        if len(ts_sorted) >= 2:
+            gaps = [(ts_sorted[i + 1] - ts_sorted[i]) / 86400.0 for i in range(len(ts_sorted) - 1)]
+            max_gap_days = round(max(gaps))
+            avg_gap_days = round(sum(gaps) / len(gaps), 2)
+
+        # Signal 11: top contributor and their last seen.
+        top_email = ""
+        top_last_seen_days = 0
+        if authors[path]:
+            top_email = authors[path].most_common(1)[0][0]
+            last_ts = author_last_ts[path].get(top_email, 0)
+            if last_ts:
+                top_last_seen_days = max(0, int((now - last_ts) / 86400))
+
+        last_fix_age = 0
+        if path in last_fix_ts:
+            last_fix_age = max(0, int((now - last_fix_ts[path]) / 86400))
+
+        # Signal 9: rename history (per-file subprocess).
+        rename_hist = _rename_history(repo, path)
+
+        results.append(
+            {
+                "path": path,
+                "total_commits": total_commits[path],
+                "commit_types": dict(types[path]),
+                "decayed_churn": round(decayed[path], 3),
+                "fix_density": fix_density,
+                "bus_factor": bus_factor,
+                "coauthor_count": len(coauthors[path]),
+                "revert_count": revert_count[path],
+                "risk_keywords": sorted(keywords[path]),
+                "test_ratio": ratio,
+                "rename_history": rename_hist,
+                "max_gap_days": max_gap_days,
+                "avg_gap_days": avg_gap_days,
+                "top_contributor_email": top_email,
+                "top_contributor_last_seen_days": top_last_seen_days,
+                "last_fix_age_days": last_fix_age,
+            },
+        )
+
+    return results
+
+
+def compute_temporal_signals(
+    repo_path: str,
+    base_branch: str = "main",
+    half_life_days: int = 90,
+    since_days: int = 365,
+) -> str:
+    """Compute the 12 deterministic temporal git signals for every tracked file.
+
+    Signals computed (see W2A brief):
+        1. Commit-type classification (conventional commits).
+        2. Fix-follow-feat density (48h window, no-merge history).
+        3. Revert detection (subject + body, including --reference form).
+        4. Bus factor per file via Gini of author commit distribution.
+        5. Co-author trailer count.
+        6. Exponentially-decayed churn (half-life = ``half_life_days``).
+        7. Risk keyword hits (distinct).
+        8. Test-to-code commit ratio using language-specific pair rules.
+        9. Rename history via ``git log --follow --name-status``.
+        10. Commit interval gaps (max/avg days).
+        11. Author departure (top contributor last-seen age).
+        12. Branch divergence (ahead/behind/overlap_files per remote ref).
+
+    Args:
+        repo_path: Absolute path to the repository root.
+        base_branch: Base branch name used for divergence (default ``main``).
+        half_life_days: Exponential decay half-life for signal 6 (default 90).
+        since_days: Lookback window for the shared log dump (default 365).
+
+    Returns:
+        JSON string with status, ``generated_at``, ``decay_half_life_days``,
+        ``base_branch``, ``branch_divergence``, and per-file ``files`` list.
+
+    Example:
+        >>> payload = json.loads(compute_temporal_signals("/path/to/repo"))
+        >>> payload["files"][0]["bus_factor"]
+        2
+    """
+    try:
+        repo = validate_repo_path(repo_path)
+    except ValidationError as e:
+        return ToolResult.error(str(e)).to_json()
+
+    generated_at = datetime.datetime.now(tz=datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    records = _collect_log_dump(repo, since_days)
+    if not records:
+        payload = {
+            "generated_at": generated_at,
+            "decay_half_life_days": half_life_days,
+            "base_branch": base_branch,
+            "branch_divergence": _branch_divergence(repo, base_branch),
+            "files": [],
+        }
+        return ToolResult.success(**payload).to_json()
+
+    files = _per_file_signals(records, repo, half_life_days)
+    divergence = _branch_divergence(repo, base_branch)
+
+    payload = {
+        "generated_at": generated_at,
+        "decay_half_life_days": half_life_days,
+        "base_branch": base_branch,
+        "branch_divergence": divergence,
+        "files": files,
+    }
+    logger.info(f"Temporal signals: {len(files)} files from {len(records)} commits in {repo}")
+    return ToolResult.success(**payload).to_json()
+
+
+# Explicit re-export — kept JSON-only so the caller may write it verbatim.
+__all__ = [
+    "CC_RE",
+    "compute_temporal_signals",
+    "git_blame_summary",
+    "git_contributors",
+    "git_diff_file",
+    "git_file_history",
+    "git_files_changed_together",
+    "git_hotspots",
+    "git_recent_commits",
+]

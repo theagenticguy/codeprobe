@@ -89,6 +89,9 @@ async def build_index(
     # Step 4: Git hotspots + co-changes (write to JSON)
     _ingest_git(repo, out, quiet)
 
+    # Step 4a: Temporal git signals (12 deterministic signals -> git_temporal.json)
+    _compute_temporal(repo, out, quiet)
+
     # Step 5: Repomix compressed signatures
     _run_repomix_signatures(repo, out, quiet)
 
@@ -384,6 +387,48 @@ def _get_git_cochanges(repo: Path, file_path: str) -> dict[str, Any] | None:
         "total_commits": total_commits,
         "cochanged_files": cochanged_files,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Temporal signals (W2A)
+# --------------------------------------------------------------------------- #
+
+
+def _compute_temporal(repo: Path, out: Path, quiet: bool) -> None:
+    """Compute 12 deterministic temporal git signals and write git_temporal.json.
+
+    Delegates to :func:`codeprobe.tools.git.compute_temporal_signals`. Any
+    failure (empty repo, shallow clone, etc.) degrades gracefully to a
+    stub payload so downstream steps still succeed.
+
+    Args:
+        repo: Repository root path.
+        out: Output directory.
+        quiet: Suppress progress output.
+    """
+    from codeprobe.tools.git import compute_temporal_signals
+    from codeprobe.tools.shell import ToolResult
+
+    try:
+        raw = compute_temporal_signals(str(repo))
+        payload = json.loads(raw)
+    except (json.JSONDecodeError, OSError, ValueError) as e:
+        logger.warning(f"Temporal signals failed: {e}")
+        payload = ToolResult.error(str(e)).to_json()
+        payload = json.loads(payload)
+
+    # Strip the ToolResult ``status`` key before persisting so the file is
+    # a straight data blob.
+    payload.pop("status", None)
+    payload.pop("error", None)
+    if "files" not in payload:
+        payload["files"] = []
+
+    temporal_path = out / "git_temporal.json"
+    temporal_path.write_text(json.dumps(payload, indent=2))
+
+    if not quiet:
+        logger.info(f"Git temporal: {len(payload.get('files', []))} files -> {temporal_path}")
 
 
 # --------------------------------------------------------------------------- #
@@ -989,6 +1034,46 @@ def _build_health_section(out: Path) -> dict[str, Any]:
     }
 
 
+def _build_temporal_section(out: Path) -> dict[str, Any]:
+    """Build the temporal section summary from git_temporal.json."""
+    data = _load_json_artifact(out / "git_temporal.json")
+    if not isinstance(data, dict):
+        return {
+            "file_count": 0,
+            "avg_bus_factor": 0.0,
+            "avg_fix_density": 0.0,
+            "revert_count_total": 0,
+            "branch_divergence_summary": "no remote fetched",
+        }
+
+    files = data.get("files", []) or []
+    file_count = len(files)
+    bus = [f.get("bus_factor", 1) for f in files if isinstance(f, dict)]
+    fix_densities = [f.get("fix_density", 0.0) for f in files if isinstance(f, dict)]
+    reverts = sum(int(f.get("revert_count", 0) or 0) for f in files if isinstance(f, dict))
+
+    avg_bus = round(sum(bus) / len(bus), 2) if bus else 0.0
+    avg_fix = round(sum(fix_densities) / len(fix_densities), 3) if fix_densities else 0.0
+
+    divergence = data.get("branch_divergence", {}) or {}
+    branches = divergence.get("branches", []) or []
+    if "note" in divergence and not branches:
+        summary = "no remote fetched"
+    elif not branches:
+        summary = "clean"
+    else:
+        ahead_branches = sum(1 for b in branches if (b.get("ahead") or 0) > 0)
+        summary = f"{ahead_branches} branches ahead" if ahead_branches else "clean"
+
+    return {
+        "file_count": file_count,
+        "avg_bus_factor": avg_bus,
+        "avg_fix_density": avg_fix,
+        "revert_count_total": reverts,
+        "branch_divergence_summary": summary,
+    }
+
+
 def _build_git_section(repo: Path, out: Path) -> dict[str, Any]:
     """Build the git section of the heuristic summary."""
     # Extract most coupled pairs from co-changes JSON
@@ -1198,6 +1283,7 @@ def _generate_heuristic_summary(
         },
         "health": _build_health_section(out),
         "git": _build_git_section(repo, out),
+        "temporal": _build_temporal_section(out),
         "complexity": {
             "top_complex_functions": top_complex,
             "bus_factor_risks": _compute_bus_factor_risks(repo, files),

@@ -7,7 +7,7 @@ The structured output captures the analysis summary and metadata.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -73,6 +73,63 @@ class PhaseTiming(FrozenModel):
     duration_seconds: float = Field(ge=0.0, description="Phase duration in seconds")
     tool_count: int = Field(ge=0, default=0, description="Number of tool calls in this phase")
     status: str = Field(default="completed", description="Phase status")
+
+
+class FileTemporalSignal(FrozenModel):
+    """Per-file temporal risk signals derived from git history (W2A).
+
+    Populated by :func:`codeprobe.tools.git.compute_temporal_signals` and
+    persisted to ``.codeprobe/git_temporal.json``. Consumed downstream by
+    the verdict engine for fix density, bus factor, and churn inputs.
+
+    All time-based fields use days as the canonical unit. ``decayed_churn``
+    weights each commit by ``exp(-age_days / half_life_days)`` so recent
+    churn dominates the score.
+    """
+
+    path: str = Field(description="File path relative to the repo root")
+    total_commits: int = Field(ge=0, default=0, description="Commit count within the lookback window")
+    commit_types: dict[str, int] = Field(
+        default_factory=dict,
+        description="Conventional-commit type counts (feat/fix/refactor/...)",
+    )
+    decayed_churn: float = Field(
+        ge=0.0,
+        default=0.0,
+        description="Exponentially decayed churn (recent commits weight more)",
+    )
+    fix_density: float = Field(
+        ge=0.0,
+        le=1.0,
+        default=0.0,
+        description="Share of fix commits preceded by a feat commit within 48h",
+    )
+    bus_factor: int = Field(ge=0, default=1, description="Bus-factor proxy (higher = more contributors)")
+    coauthor_count: int = Field(ge=0, default=0, description="Distinct Co-authored-by emails")
+    revert_count: int = Field(ge=0, default=0, description="Revert commits touching this file")
+    risk_keywords: list[str] = Field(
+        default_factory=list,
+        description="Distinct risk keywords seen (hotfix, urgent, etc.)",
+    )
+    test_ratio: float = Field(
+        ge=0.0,
+        le=1.0,
+        default=0.0,
+        description="Ratio of commits touching a paired test file",
+    )
+    rename_history: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Historical renames: [{old, new, similarity}, ...]",
+    )
+    max_gap_days: int = Field(ge=0, default=0, description="Max days between consecutive commits")
+    avg_gap_days: float = Field(ge=0.0, default=0.0, description="Average days between consecutive commits")
+    top_contributor_email: str = Field(default="", description="Author with most commits on this file")
+    top_contributor_last_seen_days: int = Field(
+        ge=0,
+        default=0,
+        description="Days since top contributor's last commit to this file",
+    )
+    last_fix_age_days: int = Field(ge=0, default=0, description="Days since the last fix commit on this file")
 
 
 class AreaRiskProfile(FrozenModel):

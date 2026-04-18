@@ -14,6 +14,7 @@ from codeprobe.models.output import (
     ContractConsumer,
     CrossRepoImpact,
     DecisionBoundary,
+    FileTemporalSignal,
     GeneratedFile,
     IndexFreshness,
     PatternViolation,
@@ -25,6 +26,11 @@ from codeprobe.models.output import (
     TemporalRiskProfile,
     VerdictResponse,
     VerdictSignal,
+)
+from codeprobe.models.temporal_loader import (
+    churn_rank_from_signals,
+    load_temporal_signals,
+    test_coverage_label_from_signals,
 )
 
 __all__ = [
@@ -40,6 +46,7 @@ __all__ = [
     "ContractConsumer",
     "CrossRepoImpact",
     "DecisionBoundary",
+    "FileTemporalSignal",
     "FrozenModel",
     "GeneratedFile",
     "IndexFreshness",
@@ -53,4 +60,7 @@ __all__ = [
     "TemporalRiskProfile",
     "VerdictResponse",
     "VerdictSignal",
+    "churn_rank_from_signals",
+    "load_temporal_signals",
+    "test_coverage_label_from_signals",
 ]
