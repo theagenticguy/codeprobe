@@ -49,7 +49,6 @@ Multi-Repo Registry (~/.codeprobe/registry.json)
 | `src/codeprobe/tools/discovery.py` | ripgrep, repomix utility functions |
 | `src/codeprobe/tools/git.py` | Git history analysis utility functions |
 | `src/codeprobe/tools/search/` | BM25 ranked text search |
-| `src/codeprobe/tools/shell_tool.py` | Shell execution utility |
 | `src/codeprobe/mcp/registry.py` | Multi-repo registry with lazy graph cache |
 | `src/codeprobe/models/output.py` | Output models |
 | `src/codeprobe/verdict.py` | (future) Verdict/scoring logic |
@@ -61,7 +60,7 @@ Multi-Repo Registry (~/.codeprobe/registry.json)
 - **Discovery** (11): `create_file_manifest`, `repomix_orientation`, `repomix_bundle`, `repomix_bundle_with_context`, `repomix_compressed_signatures`, `repomix_json_export`, `repomix_split_bundle`, `rg_search`, `write_file`, `write_file_list`, `read_file_bounded`
 - **Search** (1): `bm25_search` (BM25 ranked text search via rank_bm25)
 - **Git** (7): `git_hotspots`, `git_files_changed_together`, `git_blame_summary`, `git_file_history`, `git_contributors`, `git_recent_commits`, `git_diff_file`
-- **Shell** (1): `shell` in `tools/shell_tool.py`
+- **Shell** (1): `run_command` in `tools/shell.py`
 
 ### State management
 
@@ -89,7 +88,7 @@ A Claude Code plugin lives at `.claude/plugins/codeprobe/` and provides three sk
 
 ### Plain functions (no decorators)
 
-Tool modules (`tools/discovery.py`, `tools/git.py`, `tools/shell_tool.py`) contain
+Tool modules (`tools/discovery.py`, `tools/git.py`, `tools/shell.py`) contain
 plain Python functions. There are no agent framework decorators (`@tool`, `@mcp.tool`).
 Functions return JSON strings or dicts. Error responses use `{"status": "error", "message": "..."}`.
 
