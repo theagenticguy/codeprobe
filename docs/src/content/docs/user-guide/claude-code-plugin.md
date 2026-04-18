@@ -1,81 +1,133 @@
 ---
 title: Claude Code Plugin
-description: Using codeprobe as a Claude Code plugin with /probe, /configure, and /interpret skills.
+description: Skills, agents, hooks, MCP server, and how the plugin ships.
 sidebar:
-  order: 5
+  order: 9
 ---
 
-codeprobe includes a Claude Code plugin that adds three slash commands for AI-assisted static analysis directly inside Claude Code.
+The bundled Claude Code plugin (v1.1.1) wires 6 skills, 9 agents, one PostToolUse hook, and the MCP server into a project's `.claude/` directory.
 
 ---
 
 ## Installation
 
-The plugin is bundled with the codeprobe repository at `.claude/plugins/codeprobe/`. To use it in a project:
+The plugin lives at `src/codeprobe/bootstrap/templates/claude-plugin/`. `codeprobe bootstrap .` installs it to `.claude/plugins/codeprobe/`:
 
-1. Ensure the codeprobe CLI is installed: `uv tool install codeprobe`
-2. The plugin is automatically loaded by Claude Code when the `.claude/plugins/codeprobe/plugin.json` file is present in the project
+- If the repo has no `.claude/` yet, a symlink is created to the bundled template.
+- If it exists, the bootstrap merges entries into `.claude/settings.json`.
+
+Verify the install:
+
+```bash
+mise run bootstrap:verify      # diffs installed plugin against template
+mise run plugin:version-check  # asserts plugin.json + marketplace.json match
+```
 
 ---
 
 ## Skills
 
-### `/probe` -- Scan and interpret
+| Skill | Purpose |
+|---|---|
+| `/probe` | Run all scanners and interpret findings in one shot |
+| `/configure` | Auto-detect project, recommend scanners, generate `.codeprobe.toml` |
+| `/interpret` | Read existing SARIF and explain findings in context |
+| `/document` | Dispatch 8 documentation agents, produce 35+ cross-linked markdown files |
+| `/bootstrap` | Run the full bootstrap pipeline from inside Claude Code |
+| `/trust-model` | Surface the deterministic-analysis trust boundary and data flow |
 
-Run a full codeprobe scan and interpret the results in one shot. Use when you want to understand the overall health of your codebase.
-
-**What it does:**
-
-1. Runs `uv run codeprobe scan .` to produce SARIF output at `.codeprobe/scan.sarif`
-2. Analyzes and interprets the findings
-3. Presents a structured report with findings, risk hotspots, and recommended actions
-
-**When to use:** "probe my code", "scan and explain", "check my code", "what issues does my code have", "run static analysis", "find bugs"
-
-**Options:**
-- To scan only specific scanners: `uv run codeprobe scan . --scanners ruff,ty,semgrep`
-- If the scan fails, run `uv run codeprobe check` first to verify tool availability
-- If `.codeprobe/heuristic_summary.json` exists (from `codeprobe index`), the interpretation will be richer
+Every SKILL.md is normalized with an imperative-verb description, a DO-NOT-use clause, an output path, and an Acceptance section. The `mise run test:skills` task asserts this shape across all six skills.
 
 ---
 
-### `/configure` -- Set up scanning
+## Agents
 
-Configure codeprobe for the current repository. Auto-detects project type and generates configuration.
+9 specialized agents sit alongside the skills and are dispatched by `/document`:
 
-**What it does:**
-
-1. Runs `uv run codeprobe detect .` to identify languages, frameworks, and IaC types
-2. Provides recommendations for scanner configuration
-3. Runs `uv run codeprobe check` to verify tool availability
-4. Generates `.codeprobe.toml` and recommends tooling configuration
-
-**When to use:** "configure codeprobe", "set up scanning", "initialize codeprobe", "what scanners should I use", "set up static analysis"
+| Agent | Purpose |
+|---|---|
+| `doc-architecture` | Three-layer architecture, data-flow diagrams |
+| `doc-analysis` | Scanner output interpretation |
+| `doc-reference` | API / CLI / env var reference |
+| `doc-behavior` | Runtime behavior, side effects, error modes |
+| `doc-specialized` | Domain-specific notes (MCP, SARIF, GitNexus) |
+| `doc-technical-debt` | Tech debt surfaced from scanners + temporal signals |
+| `doc-diagrams` | Mermaid diagrams for architecture pages |
+| `doc-migration` | Migration notes between versions |
+| `interpreter` | Reads existing SARIF and explains findings |
 
 ---
 
-### `/interpret` -- Explain existing results
+## PostToolUse hook: `post-tool-use-gitnexus.sh`
 
-Interpret existing codeprobe scan results from a previous run.
+Fires after every Bash tool call inside Claude Code. When the command matches `^(cd [^;]+ && )?git (commit|merge)\b`, the hook launches `gitnexus analyze` in the background via `nohup` so the graph stays current without blocking the tool response.
 
-**What it does:**
+The hook emits a single JSON line with a `systemMessage` only when a reindex is actually launched. It is silent on the no-op path (non-git commands, or if `jq` is unavailable).
 
-1. Reads `.codeprobe/scan.sarif` for SARIF findings
-2. If available, reads `.codeprobe/heuristic_summary.json` for enriched context
-3. Generates a structured markdown report with dashboard, critical findings, risk hotspots, and recommended actions
+Source: `src/codeprobe/bootstrap/templates/claude-plugin/hooks/post-tool-use-gitnexus.sh`.
 
-**When to use:** "interpret scan", "explain findings", "what did the scan find", "scan report", "show scan results", "analyze SARIF", "explain the errors"
+---
+
+## MCP server
+
+Register `codeprobe mcp serve` as a Claude Code MCP server by adding the block below to `.claude/settings.json` (or `~/.claude/settings.json` for user-level):
+
+```jsonc
+{
+  "mcpServers": {
+    "codeprobe": {
+      "command": "codeprobe",
+      "args": ["mcp", "serve"]
+    }
+  }
+}
+```
+
+The server exposes 7 read-only tools. Full schemas and per-tool examples: [MCP server](/codeprobe/user-guide/mcp-server/).
 
 ---
 
 ## Workflow
 
-A typical workflow with the Claude Code plugin:
+Typical session:
 
 ```
-/configure          # Detect project + generate .codeprobe.toml
-/probe              # Run all scanners + interpret results
+/configure          # detect + generate .codeprobe.toml
+/probe              # run all scanners + interpret results
 # ... make changes ...
-/probe              # Re-scan to verify fixes
-/interpret          # Re-read previous results without re-scanning
+/probe              # re-scan to verify fixes
+/interpret          # re-read prior SARIF without re-scanning
+/document           # produce 35+ cross-linked doc pages
+/trust-model        # review the trust boundary before shipping
+```
+
+With the MCP server registered, the same `/probe`, `/verdict`, and `/index` operations are callable programmatically from any MCP-speaking agent without loading the skills.
+
+---
+
+## Bundled files
+
+```
+.claude/plugins/codeprobe/
+├── plugin.json
+├── skills/
+│   ├── bootstrap/SKILL.md
+│   ├── configure/SKILL.md
+│   ├── document/SKILL.md
+│   ├── interpret/SKILL.md
+│   │   └── references/
+│   ├── probe/SKILL.md
+│   └── trust-model/SKILL.md
+├── agents/
+│   ├── doc-architecture.md
+│   ├── doc-analysis.md
+│   ├── doc-reference.md
+│   ├── doc-behavior.md
+│   ├── doc-specialized.md
+│   ├── doc-technical-debt.md
+│   ├── doc-diagrams.md
+│   ├── doc-migration.md
+│   └── interpreter.md
+└── hooks/
+    └── post-tool-use-gitnexus.sh
 ```

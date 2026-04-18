@@ -1,11 +1,11 @@
 ---
 title: CLI Reference
-description: All 6 codeprobe CLI commands with flags, options, and examples.
+description: Every codeprobe command with flags, exit codes, and artifact paths.
 sidebar:
   order: 3
 ---
 
-codeprobe provides 6 commands via a [cyclopts](https://github.com/BrianPugh/cyclopts)-based CLI.
+codeprobe exposes a [cyclopts](https://github.com/BrianPugh/cyclopts)-based CLI. Every command takes a path argument that defaults to the current directory.
 
 ---
 
@@ -17,201 +17,246 @@ codeprobe [--debug] [--output-format {rich,json,plain}] [--version] [--help]
 
 | Flag | Default | Description |
 |---|---|---|
-| `--debug` | `false` | Enable debug output for verbose logging and diagnostics |
-| `--output-format` | `rich` | Format for output display: `rich`, `json`, or `plain` |
-| `--version` | -- | Show version and exit |
-| `--help` | -- | Show help and exit |
+| `--debug` | `false` | Enable debug logging |
+| `--output-format` | `rich` | Display format: `rich`, `json`, `plain` |
+| `--version` | -- | Print version, exit 0 |
+| `--help` | -- | Print help, exit 0 |
 
 ---
 
 ## `codeprobe scan`
 
-Run static analysis scanners and produce SARIF output.
+Run static analysis scanners, produce merged SARIF.
 
-```bash
-codeprobe scan [PATH] [--src-dir SRC_DIR] [--output FILE] [--scanners LIST] [--format FORMAT]
+```
+codeprobe scan [PATH] [--src-dir DIR] [--output FILE]
+               [--scanners NAME]... [--format {sarif,summary}]
 ```
 
-| Argument/Flag | Default | Description |
+| Flag | Default | Description |
 |---|---|---|
-| `PATH` | `.` (current directory) | Path to the repository to scan |
-| `--src-dir` | `src/` | Source directory relative to repo root (for linters/type checkers) |
-| `--output` | `<repo>/.codeprobe/scan.sarif` | Output file path for SARIF results |
-| `--scanners` | all | Comma-separated list of scanners to run (e.g., `ruff,ty,semgrep`) |
-| `--format` | `summary` | Output format: `sarif` (full SARIF JSON to stdout) or `summary` (human-readable) |
+| `PATH` | `.` | Repo root |
+| `--src-dir` | `src/` | Source directory for linters and type checkers |
+| `--output` | `<repo>/.codeprobe/scan.sarif` | SARIF output path |
+| `--scanners` | all | **Repeatable** scanner name. See below |
+| `--format` | `summary` | `sarif` (raw JSON to stdout) or `summary` (human-readable) |
 
-**Examples:**
+The `--scanners` flag is repeatable, not comma-separated:
 
 ```bash
-# Scan current directory with all auto-detected scanners
-codeprobe scan .
+# Correct
+codeprobe scan . --scanners ruff --scanners ty --scanners semgrep
 
-# Run only specific scanners
+# Incorrect (cyclopts treats "ruff,ty,semgrep" as a single name → KeyError)
 codeprobe scan . --scanners ruff,ty,semgrep
-
-# Output raw SARIF to stdout
-codeprobe scan . --format sarif
-
-# Write SARIF to a custom path
-codeprobe scan . --output results.sarif
-
-# Specify source directory for linters
-codeprobe scan /path/to/repo --src-dir src/
 ```
 
-**Exit codes:** Returns exit code 1 if any scanner produces error-level findings.
+Example:
+
+```bash
+codeprobe scan .
+codeprobe scan . --format sarif > results.sarif
+codeprobe scan . --scanners ruff --scanners betterleaks
+codeprobe scan /path/to/repo --src-dir src/ --output /tmp/scan.sarif
+```
+
+**Artifacts:** writes `.codeprobe/scan.sarif` with codeprobe `properties` bags attached to every Result and Run (see [SARIF Extensions](/codeprobe/user-guide/sarif-extensions/)).
+
+**Exit codes:** 0 if no error-level findings, 1 if any scanner produced error-level findings.
 
 ---
 
 ## `codeprobe index`
 
-Build a deterministic index without LLM calls.
+Build the deterministic index: GitNexus graph, git hotspots, co-changes, **12 temporal signals**, repomix signatures and orientation, semgrep + typecheck + lint + complexity + dead-code + deps, and `heuristic_summary.json`.
 
-```bash
+```
 codeprobe index [PATH] [--output-dir DIR] [--quiet]
 ```
 
-| Argument/Flag | Default | Description |
+| Flag | Default | Description |
 |---|---|---|
-| `PATH` | `.` (current directory) | Path to the repository to index |
-| `--output-dir` | `<repo>/.codeprobe` | Output directory for the code graph |
-| `--quiet` | `false` | Suppress all output except errors |
+| `PATH` | `.` | Repo root |
+| `--output-dir` | `<repo>/.codeprobe` | Index output directory |
+| `--quiet` | `false` | Suppress progress logs |
 
-Runs GitNexus indexing, git history analysis, and static scanners to produce artifacts for agent consumption. Writes `heuristic_summary.json` to the output directory.
+**Artifacts:** `git_temporal.json`, `git_hotspots.json`, `git_cochanges.json`, `heuristic_summary.json`, `CONTEXT.orientation.md`, `CONTEXT.signatures.md`, `files.all.txt`, plus `.gitnexus/` at the repo root.
 
-**Examples:**
+**Exit codes:** 0 on success; external tool failures are logged but not fatal.
+
+---
+
+## `codeprobe verdict`
+
+Compute a 5-tier change verdict for the diff between `base` and `head`.
+
+```
+codeprobe verdict [PATH] [--base REF] [--head REF]
+                  [--output-format {summary,json,markdown}]
+                  [--exit-code] [--snapshot|--no-snapshot]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `PATH` | `.` | Repo root |
+| `--base` | `main` | Git base ref |
+| `--head` | `HEAD` | Git head ref |
+| `--output-format` | `summary` | `summary`, `json`, or `markdown` (PR comment body) |
+| `--exit-code` | `false` | Exit with the tier-mapped exit code (0/1/1/2/3) instead of 0 |
+| `--snapshot` | `true` | Persist a risk snapshot to `.codeprobe/history/` after computing |
+
+Example:
 
 ```bash
-# Index current repository
-codeprobe index .
-
-# Index with custom output directory
-codeprobe index . --output-dir ./output
-
-# Quiet mode for CI/CD
-codeprobe index . --quiet
+codeprobe verdict . --base origin/main
+codeprobe verdict . --output-format markdown > comment.md
+codeprobe verdict . --output-format json > verdict.json
+codeprobe verdict . --exit-code
 ```
+
+**Tier-mapped exit codes** (when `--exit-code` is set):
+
+| Tier | Exit |
+|---|:---:|
+| `auto_merge` | 0 |
+| `single_review` | 1 |
+| `dual_review` | 1 |
+| `expert_review` | 2 |
+| `block` | 3 |
+
+**Artifacts:** `.codeprobe/history/risk_{timestamp}.json` (when `--snapshot`, default on). See [verdict engine](/codeprobe/user-guide/verdict/) for tier semantics, signals, and CI wiring.
+
+---
+
+## `codeprobe mcp serve`
+
+Run the FastMCP server exposing 7 read-only tools.
+
+```
+codeprobe mcp serve [--http PORT]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--http` | unset | HTTP port on `127.0.0.1`. Omit for stdio transport |
+
+Example:
+
+```bash
+codeprobe mcp serve                # stdio — Claude Code, Claude Desktop
+codeprobe mcp serve --http 4748    # HTTP on 127.0.0.1:4748
+```
+
+See the [MCP server guide](/codeprobe/user-guide/mcp-server/) for tool schemas and client registration.
 
 ---
 
 ## `codeprobe detect`
 
-Detect project type and output a JSON ProjectProfile.
+Auto-detect languages, frameworks, IaC types, API contracts, manifest files, and source directories. Prints the `ProjectProfile` JSON to stdout.
 
-```bash
+```
 codeprobe detect [PATH]
 ```
 
-| Argument/Flag | Default | Description |
-|---|---|---|
-| `PATH` | `.` (current directory) | Path to the repository to detect |
-
-Scans the repository for languages, frameworks, IaC types, manifest files, and source directories. Prints the result as JSON to stdout.
-
-**Examples:**
-
 ```bash
-# Detect project profile
 codeprobe detect .
-
-# Detect a remote repository
-codeprobe detect /path/to/repo
 ```
 
-**Output format:**
+Output shape:
 
 ```json
 {
   "languages": ["python"],
   "frameworks": ["fastapi", "pydantic", "pytest"],
   "iac_types": ["docker"],
+  "contracts": ["openapi"],
   "manifest_files": ["pyproject.toml"],
   "src_dirs": {"src": "python"}
 }
 ```
 
+See [project detection](/codeprobe/reference/project-detection/) for the full detection pipeline.
+
 ---
 
 ## `codeprobe init`
 
-Initialize codeprobe for a repository by generating `.codeprobe.toml`.
+Generate `.codeprobe.toml` from the detected profile. Refuses to overwrite an existing file.
 
-```bash
+```
 codeprobe init [PATH]
 ```
 
-| Argument/Flag | Default | Description |
-|---|---|---|
-| `PATH` | `.` (current directory) | Path to the repository to initialize |
-
-Runs project detection, selects recommended scanners, and writes a `.codeprobe.toml` config file. If the file already exists, it is not overwritten -- delete it first to regenerate.
-
-**Examples:**
-
 ```bash
-# Initialize configuration
 codeprobe init .
-
-# Initialize a specific repository
-codeprobe init /path/to/repo
 ```
+
+**Exit codes:** 0 on success, 1 if `.codeprobe.toml` already exists.
 
 ---
 
 ## `codeprobe ci-init`
 
-Generate CI/CD workflow files for automated analysis.
+Generate GitHub Actions and/or GitLab CI workflow templates.
 
-```bash
+```
 codeprobe ci-init [PATH] [--provider {github,gitlab,both}]
 ```
 
-| Argument/Flag | Default | Description |
+| Flag | Default | Description |
 |---|---|---|
-| `PATH` | `.` (current directory) | Path to the repository |
-| `--provider` | `both` | CI/CD provider: `github` (Actions), `gitlab` (CI), or `both` |
-
-Creates workflow templates with three cadences:
-- **Nightly** -- Full analysis (risk profiles, patterns, temporal snapshots)
-- **On-merge** -- Incremental index (keeps structural graph current)
-- **PR** -- Fast change analysis against cached context
-
-**Examples:**
-
-```bash
-# Generate both GitHub Actions and GitLab CI workflows
-codeprobe ci-init .
-
-# GitHub Actions only
-codeprobe ci-init . --provider github
-
-# GitLab CI only
-codeprobe ci-init . --provider gitlab
-```
+| `--provider` | `both` | `github` (Actions), `gitlab` (CI), or `both` |
 
 **Generated files:**
 
-| Provider | File |
+| Provider | Path |
 |---|---|
 | GitHub Actions | `.github/workflows/codeprobe-analysis.yml` |
 | GitLab CI | `.codeprobe-ci.yml` |
+
+Workflows wire three cadences: nightly full analysis, on-merge incremental index, and PR verdict with a markdown comment job. See [verdict](/codeprobe/user-guide/verdict/) for the PR-gate semantics.
+
+---
+
+## `codeprobe bootstrap`
+
+Run the full setup pipeline: config + hooks + CI + plugin + GitNexus + CLAUDE.md.
+
+```
+codeprobe bootstrap [PATH] [--only STAGES] [--skip STAGES]
+                    [--force] [--ci-provider {github,gitlab,both}]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--only` | empty | Comma-separated stages to run (`config`, `hooks`, `ci`, `plugin`, `gitnexus`, `claude-md`) |
+| `--skip` | empty | Comma-separated stages to skip |
+| `--force` | `false` | Overwrite existing files |
+| `--ci-provider` | `both` | `github`, `gitlab`, or `both` |
+
+```bash
+codeprobe bootstrap .
+codeprobe bootstrap . --only hooks,plugin
+codeprobe bootstrap . --skip gitnexus --force
+```
+
+**Exit codes:** 0 on success, 1 if any stage failed.
 
 ---
 
 ## `codeprobe check`
 
-Check availability of external tool dependencies.
+Verify external tool availability. Three groups: core (required), analysis (optional), security (optional).
 
-```bash
+```
 codeprobe check
 ```
 
-No arguments. Verifies that all CLI tools used by the indexer and scanner pipeline are installed. Tools are grouped into three categories:
+| Group | Tools | Required |
+|---|---|:---:|
+| Core | `rg`, `gitnexus`, `repomix`, `npx` | Yes |
+| Static analysis | `semgrep`, `ruff`, `ty`, `radon`, `vulture`, `pipdeptree` | No |
+| Security | `betterleaks`, `bandit`, `osv-scanner` | No |
 
-| Group | Required | Tools |
-|---|---|---|
-| **Core** | Yes | ripgrep, gitnexus, repomix, npx |
-| **Static analysis** | No | semgrep, ruff, ty, radon, vulture, pipdeptree |
-| **Security scanners** | No | betterleaks, bandit, osv-scanner |
-
-**Exit codes:** Returns exit code 1 if any required (core) tool is missing.
+**Exit codes:** 0 if all required tools are present; 1 if any core tool is missing.

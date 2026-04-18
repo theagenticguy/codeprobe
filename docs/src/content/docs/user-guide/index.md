@@ -1,17 +1,17 @@
 ---
 title: User Guide
-description: Detailed guides for scanners, CLI commands, SARIF output, and the Claude Code plugin.
+description: CLI, scanners, SARIF, verdict engine, MCP server, temporal signals, and the Claude Code plugin.
 sidebar:
   order: 1
 ---
 
-Everything you need to use codeprobe effectively in your development workflow.
+Detailed guides for every codeprobe surface. Reading order:
 
----
-
-## Topics
-
-- [Scanner Catalog](scanners.md) -- All 19 scanners with language support, categories, SARIF capability, and install commands
-- [CLI Reference](cli-reference.md) -- All 6 CLI commands with flags, options, and examples
-- [SARIF Output](sarif-output.md) -- Understanding the SARIF v2.1.0 output format, viewing results, and CI/CD integration
-- [Claude Code Plugin](claude-code-plugin.md) -- Using codeprobe as a Claude Code plugin with `/probe`, `/configure`, and `/interpret` skills
+1. [CLI Reference](/codeprobe/user-guide/cli-reference/) — every command, flag, and exit code
+2. [Scanner Catalog](/codeprobe/user-guide/scanners/) — 21 scanners, categories, SARIF capability
+3. [SARIF Output](/codeprobe/user-guide/sarif-output/) — merged SARIF structure and viewer integration
+4. [SARIF Extensions](/codeprobe/user-guide/sarif-extensions/) — codeprobe `properties` bag schema
+5. [Temporal Signals](/codeprobe/user-guide/temporal-signals/) — 12 deterministic git signals
+6. [Verdict Engine](/codeprobe/user-guide/verdict/) — 5-tier verdict, CI wiring
+7. [MCP Server](/codeprobe/user-guide/mcp-server/) — stdio / HTTP transport, 7 tool schemas
+8. [Claude Code Plugin](/codeprobe/user-guide/claude-code-plugin/) — skills, agents, hooks, MCP

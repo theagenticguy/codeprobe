@@ -1,15 +1,13 @@
 ---
 title: Reference
-description: Technical reference for environment variables, project detection, and internals.
+description: Architecture, environment variables, project detection, changelog.
 sidebar:
   order: 1
 ---
 
-Technical reference documentation for codeprobe internals.
+Technical reference for codeprobe internals.
 
----
-
-## Topics
-
-- [Environment Variables](environment-variables.md) -- All `CODEPROBE_` environment variables with defaults and descriptions
-- [Project Detection](project-detection.md) -- How auto-detection works: file extensions, manifest parsing, framework markers, and IaC detection
+- [Architecture](/codeprobe/reference/architecture/) — three-layer pipeline, scanner catalog model, SARIF properties lifecycle
+- [Environment Variables](/codeprobe/reference/environment-variables/) — every `CODEPROBE_` variable
+- [Project Detection](/codeprobe/reference/project-detection/) — auto-detection logic, including the `contracts` field
+- [Changelog](/codeprobe/reference/changelog/) — release history

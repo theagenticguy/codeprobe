@@ -1,9 +1,9 @@
 ---
 title: codeprobe
-description: Config-driven multi-language static analysis with SARIF output
+description: Deterministic static analysis, change verdicts, and an MCP server. 21 scanners. Zero LLM calls in the core.
 template: splash
 hero:
-  tagline: 19 scanners. Auto-detection. SARIF output. Zero config required.
+  tagline: Deterministic static analysis + change verdicts + MCP server. 21 scanners. Zero LLM calls in the core.
   actions:
     - text: Get Started
       link: /codeprobe/getting-started/
@@ -16,48 +16,66 @@ hero:
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
 
-## What is codeprobe?
+## What you get
 
-**Config-driven multi-language static analysis CLI that produces SARIF v2.1.0 output for CI/CD pipelines and AI coding assistants.**
+<CardGrid>
+  <Card title="21 scanners → SARIF">
+    Lint, typecheck, SAST, secrets, deps, IaC, API contracts, compose. One merged SARIF v2.1.0 file with codeprobe `properties` attached to every Result and Run.
 
-codeprobe orchestrates 19 scanners across linting, type checking, SAST, secret detection, dependency auditing, complexity analysis, dead code detection, and structural code graph analysis. It auto-detects your project's languages, frameworks, and IaC types, then selects the right scanners automatically.
+    [Scanner catalog](/codeprobe/user-guide/scanners/)
+  </Card>
+  <Card title="Temporal signals → per-file risk">
+    12 deterministic git signals: fix density, bus factor via Gini, decayed churn, test ratio, revert count, co-authors, rename history, risk keywords, branch divergence. No LLM. Subprocess-only.
+
+    [Temporal signals](/codeprobe/user-guide/temporal-signals/)
+  </Card>
+  <Card title="Change verdict → 5-tier CI gate">
+    `auto_merge` / `single_review` / `dual_review` / `expert_review` / `block` with tier-mapped exit codes, PR markdown, reviewer recommendations, GitHub labels.
+
+    [Verdict engine](/codeprobe/user-guide/verdict/)
+  </Card>
+  <Card title="MCP server → AI assistant integration">
+    `codeprobe mcp serve` exposes 7 read-only tools over stdio or HTTP. Register as a Claude Code or Claude Desktop MCP server.
+
+    [MCP server](/codeprobe/user-guide/mcp-server/)
+  </Card>
+</CardGrid>
 
 ---
 
-## Key Features
+## Quick install
 
-| Feature | Description |
-|---|---|
-| **19 scanners** | Ruff, ty, Semgrep, Bandit, Betterleaks, OSV, Vulture, Radon, GitNexus, Biome, tsc, Checkov, TFLint, Hadolint, Trivy, Grype, pip-audit, npm audit, ClamAV |
-| **Auto-detection** | Scans file extensions, parses manifests, detects frameworks and IaC types |
-| **SARIF v2.1.0** | Standard output format compatible with GitHub Code Scanning, VS Code SARIF Viewer, and other tools |
-| **Zero config** | Works out of the box with `codeprobe scan .` -- or customize with `.codeprobe.toml` |
-| **CI/CD templates** | Generate GitHub Actions and GitLab CI workflows with `codeprobe ci-init` |
-| **Claude Code plugin** | `/probe`, `/configure`, `/interpret` skills for AI-assisted code analysis |
+```bash
+uv tool install codeprobe
+codeprobe bootstrap .      # config + hooks + CI + plugin + graph + CLAUDE.md
+codeprobe scan .           # 21 scanners → .codeprobe/scan.sarif
+codeprobe verdict .        # 5-tier verdict for the current diff
+codeprobe mcp serve        # stdio MCP server
+```
 
 ---
 
-## Quick Links
+## Pick your path
 
 <CardGrid>
   <Card title="Getting Started">
-    Install codeprobe and run your first scan in under 5 minutes.
+    Install, bootstrap a repo, run your first scan and verdict.
 
-    [Quick start](/codeprobe/getting-started/)
+    [Getting Started](/codeprobe/getting-started/)
   </Card>
-  <Card title="Scanner Catalog">
-    All 19 scanners with language support, categories, and install commands.
+  <Card title="User Guide">
+    CLI reference, scanner catalog, SARIF output, verdict engine, MCP server, temporal signals, Claude Code plugin.
 
-    [Scanners](/codeprobe/user-guide/scanners/)
+    [User Guide](/codeprobe/user-guide/)
   </Card>
-  <Card title="CLI Reference">
-    All 6 CLI commands with flags, options, and examples.
+  <Card title="Reference">
+    Architecture, environment variables, project detection, changelog.
 
-    [CLI reference](/codeprobe/user-guide/cli-reference/)
+    [Reference](/codeprobe/reference/)
   </Card>
-  <Card title="Configuration">
-    Environment variables, `.codeprobe.toml`, and auto-detection behavior.
+  <Card title="Source on GitHub">
+    Source, releases, issue tracker.
 
-    [Configuration](/codeprobe/getting-started/configuration/)
+    [github.com/theagenticguy/codeprobe](https://github.com/theagenticguy/codeprobe)
   </Card>
 </CardGrid>

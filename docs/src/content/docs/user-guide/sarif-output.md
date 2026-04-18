@@ -1,31 +1,19 @@
 ---
 title: SARIF Output
-description: Understanding the SARIF v2.1.0 output format and how to view results.
+description: Merged SARIF v2.1.0 format, default output path, and viewer integration.
 sidebar:
-  order: 4
+  order: 5
 ---
 
-codeprobe produces output in the **SARIF v2.1.0** (Static Analysis Results Interchange Format) standard. This is the industry-standard format for static analysis results, supported by GitHub, Azure DevOps, VS Code, and many other tools.
+codeprobe produces output in SARIF v2.1.0 (Static Analysis Results Interchange Format), the [OASIS standard](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) supported by GitHub Advanced Security, Azure DevOps, VS Code, and others.
 
----
-
-## What is SARIF?
-
-SARIF (Static Analysis Results Interchange Format) is an OASIS standard JSON format for expressing the output of static analysis tools. Version 2.1.0 is the current stable release, defined by the [OASIS SARIF TC](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html).
-
-Key concepts:
-
-- **Run** -- One execution of one tool. codeprobe creates one run per scanner.
-- **Result** -- A single finding (error, warning, or note) from a scanner.
-- **Location** -- Where in the source code the finding was detected.
-- **Rule** -- The rule or check that produced the finding.
-- **Level** -- Severity: `error`, `warning`, or `note`.
+For the codeprobe-specific `properties` bag that sits on top of standard SARIF, see [SARIF extensions](/codeprobe/user-guide/sarif-extensions/).
 
 ---
 
 ## Output structure
 
-codeprobe merges results from all scanners into a single SARIF log:
+codeprobe merges per-scanner results into a single `SarifLog`, one `Run` per scanner:
 
 ```json
 {
@@ -52,9 +40,19 @@ codeprobe merges results from all scanners into a single SARIF log:
                 "region": { "startLine": 42, "startColumn": 1 }
               }
             }
-          ]
+          ],
+          "properties": {
+            "codeprobe.churn_rank": 3,
+            "codeprobe.decayed_churn": 12.4,
+            "codeprobe.bus_factor": 2
+          }
         }
-      ]
+      ],
+      "properties": {
+        "codeprobe.enriched_at": "2026-04-18T14:22:05Z",
+        "codeprobe.enrichment_version": "1.0",
+        "codeprobe.sources": ["git_temporal.json", "git_hotspots.json"]
+      }
     },
     {
       "tool": { "driver": { "name": "semgrep" } },
@@ -66,15 +64,13 @@ codeprobe merges results from all scanners into a single SARIF log:
 
 ---
 
-## Default output location
-
-The merged SARIF file is written to:
+## Default output path
 
 ```
 <repo>/.codeprobe/scan.sarif
 ```
 
-Override with the `--output` flag:
+Override with `--output`:
 
 ```bash
 codeprobe scan . --output results.sarif
@@ -82,15 +78,15 @@ codeprobe scan . --output results.sarif
 
 ---
 
-## Viewing SARIF results
+## Viewing results
 
-### Human-readable summary (default)
+### Rich summary (default)
 
 ```bash
 codeprobe scan .
 ```
 
-Prints a summary table showing finding counts by scanner and severity.
+Per-scanner counts with rich colorization.
 
 ### Raw SARIF to stdout
 
@@ -98,19 +94,19 @@ Prints a summary table showing finding counts by scanner and severity.
 codeprobe scan . --format sarif
 ```
 
-Outputs the full SARIF JSON to stdout, suitable for piping to other tools.
+Suitable for piping into `jq` or other SARIF-consuming tools:
+
+```bash
+codeprobe scan . --format sarif | jq '.runs[].tool.driver.name'
+```
 
 ### VS Code SARIF Viewer
 
-Install the [SARIF Viewer extension](https://marketplace.visualstudio.com/items?itemName=MS-SarifVSCode.sarif-viewer) for VS Code:
+Install the [SARIF Viewer extension](https://marketplace.visualstudio.com/items?itemName=MS-SarifVSCode.sarif-viewer), then open `.codeprobe/scan.sarif`. Findings appear inline with source.
 
-1. Install the extension from the VS Code marketplace
-2. Open `.codeprobe/scan.sarif` in VS Code
-3. Browse findings with inline source code annotations
+### GitHub Advanced Security
 
-### GitHub Code Scanning
-
-Upload SARIF results to GitHub Code Scanning in your CI workflow:
+Upload from CI:
 
 ```yaml
 - name: Run codeprobe
@@ -122,16 +118,18 @@ Upload SARIF results to GitHub Code Scanning in your CI workflow:
     sarif_file: results.sarif
 ```
 
-This adds findings as annotations directly on pull requests.
+Findings land on the Security tab and annotate changed files in pull requests.
+
+The codeprobe-added `properties` keys do not affect GHAS deduplication. Dedup runs on `fingerprints`, which codeprobe deliberately does not populate. See [SARIF extensions](/codeprobe/user-guide/sarif-extensions/) for the rationale.
 
 ---
 
 ## Severity levels
 
-| Level | Meaning | Exit code |
+| Level | Meaning | Exit code impact |
 |---|---|---|
-| `error` | Critical issue that should block the build | 1 |
-| `warning` | Issue that should be reviewed | 0 |
-| `note` | Informational finding | 0 |
+| `error` | Critical — block the build | 1 |
+| `warning` | Review recommended | 0 |
+| `note` | Informational | 0 |
 
-The `scan` command returns exit code 1 if any scanner produces error-level findings, making it suitable as a CI/CD gate.
+`codeprobe scan` exits with 1 if any scanner produces at least one error-level result. Use `codeprobe verdict . --exit-code` for tier-mapped gating (0/1/2/3) instead of the simple error/no-error split.

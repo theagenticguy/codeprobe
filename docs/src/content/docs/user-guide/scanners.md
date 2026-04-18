@@ -1,97 +1,113 @@
 ---
 title: Scanner Catalog
-description: All 19 scanners with language support, categories, and install commands.
+description: All 21 scanners with language support, categories, and install commands.
 sidebar:
-  order: 2
+  order: 4
 ---
 
-codeprobe ships with 19 scanners organized into 8 categories. Scanners are automatically selected based on your project's detected languages, frameworks, and IaC types.
+codeprobe ships 21 scanners organized into nine categories. Selection is driven by the detected project profile against the `ScannerSpec` catalog in `src/codeprobe/scanners/catalog.py`.
 
 ---
 
 ## Scanner table
 
-| Scanner | Category | Languages | IaC Types | SARIF Native | Install Command |
-|---|---|---|---|---|---|
-| **ruff** | lint | Python | -- | Yes | `uvx ruff` |
-| **ty** | typecheck | Python | -- | No | `uvx ty` |
-| **bandit** | sast | Python | -- | Yes | `uv run bandit` |
-| **vulture** | dead-code | Python | -- | No | `uvx vulture` |
-| **radon** | complexity | Python | -- | No | `uvx radon` |
-| **semgrep** | sast | All | -- | Yes | `semgrep` |
-| **betterleaks** | secrets | All | -- | Yes | `betterleaks` |
-| **osv** | deps | All | -- | Yes | `osv-scanner` |
-| **gitnexus** | graph | All | -- | No | `gitnexus` |
-| **biome** | lint | TypeScript | -- | No | `npx @biomejs/biome` |
-| **tsc** | typecheck | TypeScript | -- | No | `npx tsc` |
-| **checkov** | sast | -- | Terraform, CloudFormation, Docker, Kubernetes | Yes | `checkov` |
-| **tflint** | lint | -- | Terraform | Yes | `tflint` |
-| **hadolint** | lint | -- | Docker | Yes | `hadolint` |
-| **trivy** | sast | -- | Terraform, Docker, Kubernetes | Yes | `trivy` |
-| **grype** | deps | All | -- | Yes | `grype` |
-| **pip_audit** | deps | Python | -- | No | `uvx pip-audit` |
-| **npm_audit** | deps | TypeScript | -- | No | `npm` |
-| **clamav** | sast | All | -- | No | `clamscan` |
+| Scanner | Category | Languages | IaC / Contracts | SARIF Native | Install |
+|---|---|---|---|:---:|---|
+| **ruff** | lint | python | -- | Yes | `uvx ruff` |
+| **ty** | typecheck | python | -- | -- | `uvx ty` |
+| **bandit** | sast | python | -- | Yes | `uv run bandit` |
+| **vulture** | dead-code | python | -- | -- | `uvx vulture` |
+| **radon** | complexity | python | -- | -- | `uvx radon` |
+| **pip_audit** | deps | python | -- | -- | `uvx pip-audit` |
+| **biome** | lint | typescript | -- | -- | `npx @biomejs/biome` |
+| **tsc** | typecheck | typescript | -- | -- | `npx tsc` |
+| **npm_audit** | deps | typescript | -- | -- | `npm` |
+| **semgrep** | sast | all | -- | Yes | `semgrep` |
+| **betterleaks** | secrets | all | -- | Yes | `betterleaks` |
+| **osv** | deps | all | -- | Yes | `osv-scanner` |
+| **grype** | deps | all | -- | Yes | `grype` |
+| **clamav** | sast | all | -- | -- | `clamscan` |
+| **gitnexus** | graph | all | -- | -- | `gitnexus` |
+| **checkov** | sast | -- | terraform, cloudformation, docker, kubernetes | Yes | `checkov` |
+| **docker_compose** | sast | -- | docker | Yes | `checkov` |
+| **tflint** | lint | -- | terraform | Yes | `tflint` |
+| **hadolint** | lint | -- | docker | Yes | `hadolint` |
+| **trivy** | sast | -- | terraform, docker, kubernetes | Yes | `trivy` |
+| **openapi** | api | -- | openapi, swagger | Yes | `npx @stoplight/spectral-cli` |
+
+Scanners marked "SARIF Native: Yes" emit SARIF directly. Others have their output converted by codeprobe before merge.
 
 ---
 
-## Categories
+## By category
 
-### Lint
+### Lint — `ruff`, `biome`, `tflint`, `hadolint`
 
-Checks code style, formatting, and common mistakes. Scanners: **ruff** (Python), **biome** (TypeScript), **tflint** (Terraform), **hadolint** (Docker).
+Code style, formatting, and common mistakes. Ruff replaces flake8 / isort / pydocstyle; Biome replaces ESLint + Prettier for JS/TS.
 
-### Typecheck
+### Typecheck — `ty`, `tsc`
 
-Static type analysis. Scanners: **ty** (Python), **tsc** (TypeScript).
+Static type analysis. `ty` is Astral's Rust-based Python type checker; `tsc` is TypeScript's native checker. Neither emits SARIF natively — output is converted by codeprobe.
 
-### SAST (Static Application Security Testing)
+### SAST — `semgrep`, `bandit`, `checkov`, `docker_compose`, `trivy`, `clamav`
 
-Security vulnerability pattern matching. Scanners: **semgrep** (all languages), **bandit** (Python), **checkov** (IaC), **trivy** (IaC/containers), **clamav** (malware).
+Static application security testing. `semgrep` runs the auto config plus OWASP Top Ten. `bandit` is Python-specific. `checkov` covers Terraform / CloudFormation / Docker / Kubernetes. `docker_compose` wraps Checkov with the `yaml,secrets` frameworks (see note below). `trivy` scans filesystem + image deps. `clamav` scans for known malware signatures.
 
-### Secrets
+### Secrets — `betterleaks`
 
-Secret and credential detection. Scanner: **betterleaks**.
+Git-aware secret detection. Runs on staged files in the pre-commit hook and on the full repo in pre-push.
 
-### Deps (Dependency Auditing)
+### Dependency audit — `osv`, `grype`, `pip_audit`, `npm_audit`
 
-Known vulnerability scanning in dependencies. Scanners: **osv** (all), **grype** (all), **pip_audit** (Python), **npm_audit** (TypeScript).
+Known-vulnerability scanning. `osv` uses the OSV database directly. `grype` scans an SBOM produced by `syft`. `pip_audit` and `npm_audit` use their ecosystem-native APIs.
 
-### Complexity
+### Complexity — `radon`
 
-Cyclomatic complexity analysis. Scanner: **radon** (Python).
+Cyclomatic complexity for Python. Output is converted to SARIF with function-level `startLine`/`endLine` regions.
 
-### Dead Code
+### Dead code — `vulture`
 
-Unused code detection. Scanner: **vulture** (Python).
+Unused Python code detection, minimum confidence 80.
 
-### Graph
+### Graph — `gitnexus`
 
-Structural code graph analysis. Scanner: **gitnexus** (all languages).
+Structural knowledge graph (Tree-sitter parsing, symbols, communities). Required for the verdict engine's blast-radius computation.
 
----
+### API contracts — `openapi`
 
-## Scanner selection
-
-Scanners are selected automatically based on your project profile. The selection logic:
-
-1. **Cross-language scanners** (empty language set) always match: semgrep, betterleaks, osv, gitnexus, grype, clamav.
-2. **Language-specific scanners** match when the project contains that language.
-3. **IaC scanners** match when the project contains matching IaC types.
-4. Override with `--scanners` on the CLI or `scanners.explicit` in `.codeprobe.toml`.
-
-### SARIF output
-
-Scanners marked "SARIF Native: Yes" produce SARIF output directly. Others have their output converted to SARIF by codeprobe. The final output is a single merged SARIF v2.1.0 report with one `run` entry per scanner.
+OpenAPI 3.x and Swagger 2.0 linting via Spectral 6.15.0 with native `--format sarif`. Triggered when `detect_project()` finds an OpenAPI (`openapi:` key) or Swagger (`swagger:` key) document in the repo root, `docs/`, or `api/`.
 
 ---
 
-## Checking availability
+## Notes on the new scanners
 
-Run `codeprobe check` to see which scanner CLIs are installed:
+### `openapi` (Spectral)
+
+Added in v3.2.0. Wraps `npx @stoplight/spectral-cli` pinned via mise. The `ProjectProfile.contracts` field drives selection — a repo without an OpenAPI or Swagger document never runs Spectral.
+
+### `docker_compose` (Checkov)
+
+Added in v3.2.0. Wraps Checkov with `--framework yaml,secrets`. The `docker_compose` framework name is invalid in Checkov despite the naming — `yaml,secrets` is the supported combination. Emits `checkov-docker-compose` as a distinct SARIF Run so consumers can distinguish it from the general-purpose `checkov` scanner.
+
+---
+
+## Selection logic
+
+`_matches_profile()` in `src/codeprobe/scanners/catalog.py` decides whether each scanner applies to a profile:
+
+1. **Contract-specific** (`openapi`): matches only if `profile.contracts` overlaps the scanner's declared contracts.
+2. **Cross-language** (empty `languages`, empty `iac_types`): always matches — `semgrep`, `betterleaks`, `osv`, `grype`, `clamav`, `gitnexus`.
+3. **Language-specific**: matches on language overlap.
+4. **IaC-specific**: matches on IaC-type overlap.
+
+Override via `--scanners NAME` (repeated) on the CLI or via `scanners.explicit` / `disabled` / `extra` in `.codeprobe.toml`. See [configuration](/codeprobe/getting-started/configuration/).
+
+---
+
+## Verifying availability
 
 ```bash
 codeprobe check
 ```
 
-Missing optional scanners are skipped during scan runs. Only core tools (ripgrep, gitnexus, repomix, npx) are required.
+Groups tools by core (required) and optional. Missing optional scanners are skipped during `codeprobe scan` — the run continues and the final SARIF merely omits that tool's Run.
