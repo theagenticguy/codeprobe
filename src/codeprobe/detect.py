@@ -379,40 +379,17 @@ def _is_kubernetes_manifest(yaml_path: Path) -> bool:
 def _detect_openapi(repo_path: Path) -> list[str]:
     """Detect API contract types by scanning repo root, ``docs/``, ``api/``.
 
+    Thin wrapper around ``tools.openapi_discovery.detect_contract_types``.
+
     Args:
         repo_path: Root of the repository.
 
     Returns:
         Sorted list of detected contract types (``"openapi"`` and/or ``"swagger"``).
     """
-    found: set[str] = set()
-    for d in (repo_path, repo_path / "docs", repo_path / "api"):
-        if not d.is_dir():
-            continue
-        for ext in ("*.yaml", "*.yml", "*.json"):
-            for p in d.glob(ext):
-                kind = _openapi_kind(p)
-                if kind:
-                    found.add(kind)
-    return sorted(found)
+    from codeprobe.tools.openapi_discovery import detect_contract_types
 
-
-def _openapi_kind(path: Path) -> str | None:
-    """Return ``"openapi"`` for v3, ``"swagger"`` for v2, ``None`` otherwise.
-
-    Args:
-        path: File to inspect.
-    """
-    try:
-        with path.open(encoding="utf-8", errors="ignore") as f:
-            chunk = f.read(2048)
-    except OSError:
-        return None
-    if '"openapi":' in chunk or any(line.strip().startswith("openapi:") for line in chunk.splitlines()):
-        return "openapi"
-    if '"swagger":' in chunk or any(line.strip().startswith("swagger:") for line in chunk.splitlines()):
-        return "swagger"
-    return None
+    return detect_contract_types(repo_path)
 
 
 def _detect_src_dirs(repo: Path) -> dict[str, str]:

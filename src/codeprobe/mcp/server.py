@@ -156,7 +156,10 @@ def temporal_signals(path: str) -> dict[str, Any]:
     signals_path = repo / DEFAULT_OUTPUT_DIR / "git_temporal.json"
     if not signals_path.exists():
         return {"error": f"no temporal signals -- run `codeprobe index {path}` first"}
-    return json.loads(signals_path.read_text())
+    try:
+        return json.loads(signals_path.read_text())
+    except (json.JSONDecodeError, OSError) as e:
+        return {"error": f"failed to read git_temporal.json: {e}"}
 
 
 @mcp.tool
@@ -198,7 +201,10 @@ def index_status(path: str) -> dict[str, Any]:
     summary = out / "heuristic_summary.json"
     if not summary.exists():
         return {"status": "missing", "hint": f"run `codeprobe index {path}` first"}
-    data = json.loads(summary.read_text())
+    try:
+        data = json.loads(summary.read_text())
+    except (json.JSONDecodeError, OSError) as e:
+        return {"status": "error", "error": f"failed to read heuristic_summary.json: {e}"}
     mtime = summary.stat().st_mtime
     age_seconds = time.time() - mtime
     return {

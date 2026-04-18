@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from loguru import logger
 
 from codeprobe.sarif import SarifLog, new_run
+from codeprobe.tools.openapi_discovery import find_openapi_files, openapi_kind
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -40,49 +41,15 @@ _DEFAULT_RULESET = 'extends: ["spectral:oas"]\n'
 def _find_openapi_files(repo_path: Path) -> list[Path]:
     """Discover OpenAPI/Swagger files at the repo root, ``docs/``, and ``api/``.
 
-    Uses a fast top-of-file heuristic: YAML/JSON with a top-level
-    ``openapi:`` or ``swagger:`` key.
-
-    Args:
-        repo_path: Root of the repository to scan.
-
-    Returns:
-        List of paths to OpenAPI/Swagger spec files.
+    Thin wrapper around ``tools.openapi_discovery.find_openapi_files`` for
+    backwards-compatibility with existing tests.
     """
-    candidates: list[Path] = []
-    search_dirs = [repo_path, repo_path / "docs", repo_path / "api"]
-    for d in search_dirs:
-        if not d.is_dir():
-            continue
-        for ext in ("*.yaml", "*.yml", "*.json"):
-            candidates.extend(p for p in d.glob(ext) if _looks_like_openapi(p))
-    return candidates
+    return find_openapi_files(repo_path)
 
 
 def _looks_like_openapi(path: Path) -> bool:
-    """Return True if *path* appears to be an OpenAPI v3 or Swagger v2 spec.
-
-    Reads up to the first 2 KB and checks for a top-level ``openapi:`` or
-    ``swagger:`` key (YAML column 0, or JSON ``"openapi":`` / ``"swagger":``).
-
-    Args:
-        path: File to inspect.
-
-    Returns:
-        True if the file looks like an OpenAPI/Swagger spec.
-    """
-    try:
-        with path.open(encoding="utf-8", errors="ignore") as f:
-            chunk = f.read(2048)
-    except OSError:
-        return False
-    if '"openapi"' in chunk or '"swagger"' in chunk:
-        return True
-    for line in chunk.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(("openapi:", "swagger:")):
-            return True
-    return False
+    """Return True if *path* appears to be an OpenAPI v3 or Swagger v2 spec."""
+    return openapi_kind(path) is not None
 
 
 def _repo_has_ruleset(repo_path: Path) -> bool:

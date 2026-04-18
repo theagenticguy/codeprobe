@@ -793,6 +793,16 @@ _FIELD_SEP = "\x00"
 # Sentinel line marking each commit boundary in the files pass.
 _FILES_MARKER = "___CPROBE_COMMIT___"
 
+# Temporal signal numeric constants.
+_SECONDS_PER_DAY = 86_400
+# Window for classifying a fix commit as "following" a feature commit on the
+# same file (signal 2). 48 hours is the empirical window from Nagappan/Ball
+# defect-proneness research — wider windows conflate unrelated fixes.
+_FIX_FOLLOW_FEAT_WINDOW_SECONDS = 48 * 3600
+# Default half-life for exponential churn decay (signal 6). 90 days aligns
+# with CodeScene's default for a 6-12 month risk horizon.
+_DEFAULT_DECAY_HALF_LIFE_DAYS = 90
+
 
 def _run_git(cmd: list[str], cwd: Path, timeout: int = 120) -> str | None:
     """Run a git command and return stdout, or None on any failure.
@@ -1277,7 +1287,7 @@ def _per_file_signals(
         coauthor_emails = {m.group(1).lower() for m in _COAUTHOR_RE.finditer(rec.body)}
         keyword_hits = {m.group(1).lower() for m in _RISK_KEYWORD_RE.finditer(f"{rec.subject}\n{rec.body}")}
 
-        weight = math.exp(-lam * max(0.0, (now - rec.ct) / 86400.0))
+        weight = math.exp(-lam * max(0.0, (now - rec.ct) / _SECONDS_PER_DAY))
 
         for path in rec.files:
             commits_touching[path].add(rec.sha)
@@ -1307,7 +1317,7 @@ def _per_file_signals(
         hist = non_merge_history[path]
         fix_events = [r for r in hist if r.cc_type == "fix"]
         fix_after_feat = 0
-        _48h = 48 * 3600
+        _48h = _FIX_FOLLOW_FEAT_WINDOW_SECONDS
         for f in fix_events:
             # Find the most recent prior feat within 48h on the same file.
             prior_feats = [r for r in hist if r.cc_type == "feat" and r.ct < f.ct and (f.ct - r.ct) <= _48h]
@@ -1344,7 +1354,7 @@ def _per_file_signals(
         max_gap_days = 0
         avg_gap_days = 0.0
         if len(ts_sorted) >= 2:
-            gaps = [(ts_sorted[i + 1] - ts_sorted[i]) / 86400.0 for i in range(len(ts_sorted) - 1)]
+            gaps = [(ts_sorted[i + 1] - ts_sorted[i]) / _SECONDS_PER_DAY for i in range(len(ts_sorted) - 1)]
             max_gap_days = round(max(gaps))
             avg_gap_days = round(sum(gaps) / len(gaps), 2)
 
@@ -1355,11 +1365,11 @@ def _per_file_signals(
             top_email = authors[path].most_common(1)[0][0]
             last_ts = author_last_ts[path].get(top_email, 0)
             if last_ts:
-                top_last_seen_days = max(0, int((now - last_ts) / 86400))
+                top_last_seen_days = max(0, int((now - last_ts) / _SECONDS_PER_DAY))
 
         last_fix_age = 0
         if path in last_fix_ts:
-            last_fix_age = max(0, int((now - last_fix_ts[path]) / 86400))
+            last_fix_age = max(0, int((now - last_fix_ts[path]) / _SECONDS_PER_DAY))
 
         # Signal 9: rename history (per-file subprocess).
         rename_hist = _rename_history(repo, path)
@@ -1391,7 +1401,7 @@ def _per_file_signals(
 def compute_temporal_signals(
     repo_path: str,
     base_branch: str = "main",
-    half_life_days: int = 90,
+    half_life_days: int = _DEFAULT_DECAY_HALF_LIFE_DAYS,
     since_days: int = 365,
 ) -> str:
     """Compute the 12 deterministic temporal git signals for every tracked file.
