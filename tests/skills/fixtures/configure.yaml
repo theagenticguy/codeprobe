@@ -1,0 +1,17 @@
+skill_path: src/codeprobe/bootstrap/templates/claude-plugin/skills/configure/SKILL.md
+name_regex: ^codeprobe-configure$
+imperative_verbs: [Generate, Configure]
+required_phrases:
+  - ".codeprobe.toml"
+  - "DO NOT use"
+positive_triggers:
+  - "configure codeprobe for this project"
+  - "what scanners should I use"
+  - "initialize codeprobe"
+  - "recommend scanner configuration"
+negative_triggers:
+  - "run a codeprobe scan now"
+  - "interpret the existing findings"
+  - "bootstrap the full plugin"
+required_body_sections:
+  - "Acceptance"

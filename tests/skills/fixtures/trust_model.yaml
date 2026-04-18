@@ -1,0 +1,17 @@
+skill_path: src/codeprobe/bootstrap/templates/claude-plugin/skills/trust-model/SKILL.md
+name_regex: ^codeprobe-trust-model$
+imperative_verbs: [Explain]
+required_phrases:
+  - "VerdictResponse"
+  - "DO NOT use"
+positive_triggers:
+  - "explain the trust model"
+  - "what is the change verdict logic"
+  - "when does codeprobe block a PR"
+  - "describe the verdict engine"
+negative_triggers:
+  - "run a codeprobe scan"
+  - "generate documentation for my repo"
+  - "interpret the sarif findings"
+required_body_sections:
+  - "Acceptance"

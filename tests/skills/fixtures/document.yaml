@@ -1,0 +1,17 @@
+skill_path: src/codeprobe/bootstrap/templates/claude-plugin/skills/document/SKILL.md
+name_regex: ^codeprobe-document$
+imperative_verbs: [Generate]
+required_phrases:
+  - ".codeprobe/docs/"
+  - "DO NOT use"
+positive_triggers:
+  - "document this codebase"
+  - "generate docs for the repo"
+  - "create documentation for the project"
+  - "produce codebase documentation"
+negative_triggers:
+  - "run a codeprobe scan"
+  - "interpret the scan findings"
+  - "configure scanner options"
+required_body_sections:
+  - "Acceptance"

@@ -1,0 +1,17 @@
+skill_path: src/codeprobe/bootstrap/templates/claude-plugin/skills/interpret/SKILL.md
+name_regex: ^codeprobe-interpret$
+imperative_verbs: [Interpret]
+required_phrases:
+  - ".codeprobe/scan.sarif"
+  - "DO NOT use"
+positive_triggers:
+  - "interpret the scan findings"
+  - "explain these findings"
+  - "what did the scan find"
+  - "summarize scan results"
+negative_triggers:
+  - "run a new scan of my codebase"
+  - "bootstrap this project"
+  - "generate codebase documentation"
+required_body_sections:
+  - "Acceptance"

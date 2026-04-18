@@ -1,0 +1,17 @@
+skill_path: src/codeprobe/bootstrap/templates/claude-plugin/skills/probe/SKILL.md
+name_regex: ^probe$
+imperative_verbs: [Run]
+required_phrases:
+  - ".codeprobe/scan.sarif"
+  - "DO NOT use"
+positive_triggers:
+  - "probe this codebase"
+  - "run a codeprobe scan"
+  - "scan and explain the results"
+  - "check my code"
+negative_triggers:
+  - "just interpret the existing scan"
+  - "generate documentation for my repo"
+  - "explain the trust model"
+required_body_sections:
+  - "Acceptance"

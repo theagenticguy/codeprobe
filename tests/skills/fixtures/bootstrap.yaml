@@ -1,0 +1,17 @@
+skill_path: src/codeprobe/bootstrap/templates/claude-plugin/skills/bootstrap/SKILL.md
+name_regex: ^codeprobe-bootstrap$
+imperative_verbs: [Bootstrap]
+required_phrases:
+  - ".codeprobe.toml"
+  - "DO NOT use"
+positive_triggers:
+  - "bootstrap codeprobe for this project"
+  - "set up codeprobe end to end"
+  - "install the codeprobe plugin"
+  - "initialize codeprobe developer experience"
+negative_triggers:
+  - "run a codeprobe scan right now"
+  - "interpret the scan findings"
+  - "explain the trust model"
+required_body_sections:
+  - "Acceptance"
