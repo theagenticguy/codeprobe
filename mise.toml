@@ -65,11 +65,50 @@ run = "uv build"
 
 [tasks.check]
 description = "Run all checks"
-depends = ["lint", "format:check", "typecheck", "test", "plugin:check"]
+depends = ["lint", "format:check", "typecheck", "test", "plugin:check", "plugin:version-check", "bootstrap:verify"]
 
 [tasks."plugin:check"]
 description = "Verify .claude/plugins/codeprobe is a symlink to the template (prevents drift)"
 run = 'test -L .claude/plugins/codeprobe || { echo "ERROR: .claude/plugins/codeprobe must be a symlink to src/codeprobe/bootstrap/templates/claude-plugin"; exit 1; }'
+
+[tasks."plugin:version-check"]
+description = "Assert plugin.json + marketplace.json agree on the plugin version"
+run = """
+PLUGIN_VER=$(python -c 'import json,sys; print(json.load(open("src/codeprobe/bootstrap/templates/claude-plugin/plugin.json"))["version"])')
+MARKETPLACE_VER=$(python -c 'import json,sys; print(json.load(open(".claude-plugin/marketplace.json"))["plugins"][0]["version"])')
+if [ "$PLUGIN_VER" != "$MARKETPLACE_VER" ]; then
+  echo "ERROR: plugin version drift: plugin.json=$PLUGIN_VER marketplace.json=$MARKETPLACE_VER"
+  exit 1
+fi
+echo "plugin versions aligned: $PLUGIN_VER"
+"""
+
+[tasks."bootstrap:verify"]
+description = "Verify the installed plugin matches the template (catches drift on non-symlink installs)"
+run = """
+TEMPLATE=src/codeprobe/bootstrap/templates/claude-plugin
+INSTALLED=.claude/plugins/codeprobe
+if [ ! -e "$INSTALLED" ]; then
+  echo "ERROR: $INSTALLED does not exist — run 'uv run codeprobe bootstrap .' first"
+  exit 1
+fi
+# Resolve symlink; if symlinked to the template, byte-equal by definition
+if [ -L "$INSTALLED" ]; then
+  RESOLVED=$(readlink -f "$INSTALLED")
+  EXPECTED=$(readlink -f "$TEMPLATE")
+  if [ "$RESOLVED" = "$EXPECTED" ]; then
+    echo "bootstrap OK: $INSTALLED -> $TEMPLATE"
+    exit 0
+  fi
+fi
+# Otherwise diff byte-for-byte
+if ! diff -r "$TEMPLATE" "$INSTALLED" >/dev/null; then
+  echo "ERROR: installed plugin has drifted from template"
+  diff -r "$TEMPLATE" "$INSTALLED" | head -20
+  exit 1
+fi
+echo "bootstrap OK: $INSTALLED matches $TEMPLATE byte-for-byte"
+"""
 
 # --- Scan (SARIF) ---
 
