@@ -122,7 +122,7 @@ run = "uv run codeprobe scan . --format sarif --output .codeprobe/scan.sarif"
 
 [tasks."scan:quick"]
 description = "Run fast scanners only (ruff, ty, betterleaks)"
-run = "uv run codeprobe scan . --scanners ruff,ty,betterleaks"
+run = "uv run codeprobe scan . --scanners ruff --scanners ty --scanners betterleaks"
 
 # --- Security ---
 

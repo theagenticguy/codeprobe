@@ -117,13 +117,14 @@ def scan(
         Parameter(help="Output file path for SARIF results. Defaults to <repo>/.codeprobe/scan.sarif"),
     ] = None,
     scanners: Annotated[
-        str,
+        list[str] | None,
         Parameter(
-            help="Comma-separated list of scanners to run. "
-            "Available: ruff,ty,semgrep,bandit,betterleaks,osv,vulture,radon,gitnexus. "
+            help="Scanner name (repeatable). Available: ruff, ty, semgrep, bandit, "
+            "betterleaks, osv, vulture, radon, gitnexus, biome, tsc, npm_audit, "
+            "checkov, tflint, hadolint, trivy, grype, pip_audit, clamav. "
             "Defaults to all.",
         ),
-    ] = "",
+    ] = None,
     output_format: Annotated[
         Literal["sarif", "summary"],
         Parameter(name="--format", help="Output format: sarif (full SARIF JSON) or summary (human-readable)."),
@@ -138,7 +139,7 @@ def scan(
 
     Example:
         $ codeprobe scan .
-        $ codeprobe scan . --scanners ruff,ty,semgrep
+        $ codeprobe scan . --scanners ruff --scanners ty --scanners semgrep
         $ codeprobe scan . --format sarif --output results.sarif
         $ codeprobe scan /path/to/repo --src-dir src/
     """
@@ -154,7 +155,7 @@ def scan(
         print(f"Error: Not a directory: {repo_path}", file=sys.stderr)
         raise SystemExit(1)
 
-    scanner_list = [s.strip() for s in scanners.split(",") if s.strip()] or None
+    scanner_list = scanners or None
 
     console.print()
     console.print("[bold]Codeprobe Scanner[/bold]")
