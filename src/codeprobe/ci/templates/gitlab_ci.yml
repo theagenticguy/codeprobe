@@ -9,17 +9,43 @@ stages:
 variables:
   UV_VERSION: "0.9"
   PYTHON_VERSION: "3.13"
+  # Pinned GitNexus version — aligns with mise.toml and the sidecar Dockerfile
+  GITNEXUS_VERSION: "1.6.2"
 
 .setup: &setup
   image: ghcr.io/astral-sh/uv:${UV_VERSION}-python${PYTHON_VERSION}-bookworm-slim
   before_script:
     - apt-get update -qq && apt-get install -qq -y git nodejs npm > /dev/null
-    - npm install -g gitnexus
+    - npm install -g gitnexus@${GITNEXUS_VERSION}
     - uv sync
   cache:
     key: code-context-${CI_COMMIT_REF_SLUG}
     paths:
       - .codeprobe/
+
+# -----------------------------------------------------------------------------
+# Reproducible GitNexus via Docker sidecar (OPTIONAL)
+# -----------------------------------------------------------------------------
+# Uncomment for reproducible GitNexus analysis using the pinned sidecar image.
+# The sidecar must be built and pushed to a registry GitLab can pull from
+# (the Dockerfile lives at src/codeprobe/ci/templates/gitnexus-sidecar.Dockerfile).
+#
+# Example GitLab-native `services:` block — runs the sidecar alongside the job
+# container, exposing the `gitnexus` CLI via the service hostname:
+#
+# .setup-with-sidecar: &setup-with-sidecar
+#   image: ghcr.io/astral-sh/uv:${UV_VERSION}-python${PYTHON_VERSION}-bookworm-slim
+#   services:
+#     - name: registry.example.com/gitnexus-sidecar:1.6.2
+#       alias: gitnexus
+#       command: ["serve"]       # HTTP mode on :4747 — or "mcp" for stdio
+#   before_script:
+#     - uv sync
+#     # Either talk to the sidecar over HTTP (gitnexus serve) or exec the CLI
+#     # inside a one-shot container:
+#     #   docker run --rm -v "$PWD:/workspace" -w /workspace \
+#     #     registry.example.com/gitnexus-sidecar:1.6.2 analyze
+# -----------------------------------------------------------------------------
 
 # Nightly full analysis
 nightly-analysis:

@@ -8,7 +8,7 @@ semgrep = "latest"
 syft = "latest"
 trivy = "latest"
 uv = "latest"
-"npm:gitnexus" = "latest"
+"npm:gitnexus" = "1.6.2"
 "aqua:betterleaks/betterleaks" = "latest"
 
 [env]

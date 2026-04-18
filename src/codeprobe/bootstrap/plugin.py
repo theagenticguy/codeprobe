@@ -20,8 +20,9 @@ from codeprobe.bootstrap import BootstrapStage, StageResult
 # Template root lives next to this file
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-# Hook identity key used to detect duplicates when merging settings.json
+# Hook identity keys used to detect duplicates when merging settings.json
 _HOOK_COMMAND = "bash .claude/hooks/review-before-commit.sh"
+_POST_TOOL_USE_GITNEXUS_COMMAND = "bash .claude/hooks/post-tool-use-gitnexus.sh"
 
 _DEFAULT_HOOK_SETTINGS: dict = {
     "hooks": {
@@ -35,7 +36,18 @@ _DEFAULT_HOOK_SETTINGS: dict = {
                     }
                 ],
             }
-        ]
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": _POST_TOOL_USE_GITNEXUS_COMMAND,
+                    }
+                ],
+            }
+        ],
     }
 }
 
@@ -89,22 +101,33 @@ def run_plugin_stage(repo_path: Path, *, force: bool = False) -> StageResult:  #
                 shutil.copy2(item, dst_item)
                 written_files.append(str(dst_item))
 
-    # --- 2. Copy review hook and make executable ---
-    hook_src = _TEMPLATES_DIR / "hooks" / "review-before-commit.sh"
-    hook_dst = repo_path / ".claude" / "hooks" / "review-before-commit.sh"
+    # --- 2. Copy hooks and make executable ---
+    hooks_to_install: list[tuple[Path, Path]] = [
+        (
+            _TEMPLATES_DIR / "hooks" / "review-before-commit.sh",
+            repo_path / ".claude" / "hooks" / "review-before-commit.sh",
+        ),
+        (
+            plugin_src / "hooks" / "post-tool-use-gitnexus.sh",
+            repo_path / ".claude" / "hooks" / "post-tool-use-gitnexus.sh",
+        ),
+    ]
 
-    if not hook_src.is_file():
-        return StageResult(
-            stage=BootstrapStage.PLUGIN,
-            status="failed",
-            message=f"Hook template not found: {hook_src}",
+    for hook_src, hook_dst in hooks_to_install:
+        if not hook_src.is_file():
+            return StageResult(
+                stage=BootstrapStage.PLUGIN,
+                status="failed",
+                message=f"Hook template not found: {hook_src}",
+            )
+
+        hook_dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(hook_src, hook_dst)
+        hook_dst.chmod(
+            hook_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH,
         )
-
-    hook_dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(hook_src, hook_dst)
-    hook_dst.chmod(hook_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    written_files.append(str(hook_dst))
-    logger.debug("Installed hook: {}", hook_dst)
+        written_files.append(str(hook_dst))
+        logger.debug("Installed hook: {}", hook_dst)
 
     # --- 3. Create or merge .claude/settings.json ---
     settings_path = repo_path / ".claude" / "settings.json"

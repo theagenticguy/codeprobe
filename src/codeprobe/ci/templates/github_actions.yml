@@ -14,6 +14,39 @@ on:
 env:
   UV_VERSION: "0.9"
   PYTHON_VERSION: "3.13"
+  # Pinned GitNexus version — aligns with mise.toml and the sidecar Dockerfile
+  GITNEXUS_VERSION: "1.6.2"
+
+# -----------------------------------------------------------------------------
+# Reproducible GitNexus via Docker sidecar (OPTIONAL)
+# -----------------------------------------------------------------------------
+# Uncomment for reproducible GitNexus analysis using the pinned sidecar image.
+# Build it once in a setup step (or publish to a registry you control) and add
+# `container:` to a job, or run it ad-hoc with `docker run`.
+#
+# Example job-level container:
+#
+# jobs:
+#   nightly-analysis-containerized:
+#     runs-on: ubuntu-latest
+#     container:
+#       image: ghcr.io/<your-org>/gitnexus-sidecar:1.6.2
+#       options: --user root
+#     steps:
+#       - uses: actions/checkout@v4
+#       - name: Run gitnexus analyze
+#         run: gitnexus analyze --skip-agents-md
+#
+# Example ad-hoc docker run (no container:):
+#
+#   - name: Build gitnexus sidecar
+#     run: docker build -t gitnexus-sidecar:${{ env.GITNEXUS_VERSION }} \
+#           -f src/codeprobe/ci/templates/gitnexus-sidecar.Dockerfile \
+#           src/codeprobe/ci/templates/
+#   - name: Run gitnexus via sidecar
+#     run: docker run --rm -v "$PWD:/workspace" -w /workspace \
+#           gitnexus-sidecar:${{ env.GITNEXUS_VERSION }} analyze --skip-agents-md
+# -----------------------------------------------------------------------------
 
 jobs:
   # Nightly full analysis — refreshes risk profiles, patterns, temporal snapshots
@@ -30,7 +63,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync
-      - run: npm install -g gitnexus
+      - run: npm install -g gitnexus@${{ env.GITNEXUS_VERSION }}
       - name: Run full analysis
         run: uv run codeprobe analyze . --output-format json --quiet
         env:
@@ -56,7 +89,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync
-      - run: npm install -g gitnexus
+      - run: npm install -g gitnexus@${{ env.GITNEXUS_VERSION }}
       - name: Run deep analysis
         run: uv run codeprobe analyze . --full --output-format json --quiet
         env:
@@ -82,7 +115,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync
-      - run: npm install -g gitnexus
+      - run: npm install -g gitnexus@${{ env.GITNEXUS_VERSION }}
       - name: Download latest analysis
         uses: actions/download-artifact@v4
         with:
@@ -112,7 +145,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync
-      - run: npm install -g gitnexus
+      - run: npm install -g gitnexus@${{ env.GITNEXUS_VERSION }}
       - name: Download latest analysis
         uses: actions/download-artifact@v4
         with:
