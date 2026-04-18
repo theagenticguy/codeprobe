@@ -1,0 +1,9 @@
+services:
+  bad:
+    image: some:latest
+    privileged: true
+    network_mode: host
+    environment:
+      DB_PASSWORD: supersecret123
+    volumes:
+      - /:/host
