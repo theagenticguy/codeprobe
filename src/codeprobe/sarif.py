@@ -21,7 +21,7 @@ Example:
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -111,6 +111,10 @@ class Result(BaseModel):
     level: Literal["error", "warning", "note", "none"] = "warning"
     message: Message
     locations: list[Location] = Field(default_factory=list)
+    properties: dict[str, Any] | None = Field(
+        default=None,
+        description="Extension properties bag (SARIF spec §3.8); codeprobe namespaces custom keys as codeprobe.*",
+    )
 
 
 class Run(BaseModel):
@@ -118,6 +122,10 @@ class Run(BaseModel):
 
     tool: Tool
     results: list[Result] = Field(default_factory=list)
+    properties: dict[str, Any] | None = Field(
+        default=None,
+        description="Run-level extension properties bag (SARIF spec §3.8)",
+    )
 
 
 class SarifLog(BaseModel):

@@ -19,6 +19,7 @@ from loguru import logger
 
 from codeprobe.sarif import SarifLog, merge_sarif, new_run
 from codeprobe.scanners.catalog import SCANNER_CATALOG, select_scanners
+from codeprobe.scanners.enrichment import enrich_with_properties
 
 # Backward-compatible alias -- code that imported SCANNER_REGISTRY from runner
 # still works. Maps name -> (module_path, needs_src_dir).
@@ -169,4 +170,10 @@ def run_all_scanners(
     merged = merge_sarif(*results) if results else SarifLog()
     total_findings = sum(len(r.results) for r in merged.runs)
     print(f"All scanners complete -- {total_findings} total finding(s)", file=sys.stderr)
+
+    try:
+        merged = enrich_with_properties(merged, repo_path)
+    except Exception as exc:  # noqa: BLE001 -- enrichment must never fail a scan
+        logger.warning("SARIF enrichment failed; returning unenriched log: {}", exc)
+
     return merged
