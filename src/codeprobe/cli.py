@@ -673,5 +673,41 @@ def _render_verdict_summary(response: VerdictResponse) -> None:
     console.print()
 
 
+# ---------------------------------------------------------------------------
+# MCP server subcommand (``codeprobe mcp serve``)
+# ---------------------------------------------------------------------------
+
+mcp_app = App(name="mcp", help="MCP server commands.")
+
+
+@mcp_app.command
+def serve(
+    *,
+    http: Annotated[
+        int | None,
+        Parameter(help="HTTP port to serve on. Omit for stdio transport."),
+    ] = None,
+) -> None:
+    """Run the codeprobe MCP server.
+
+    Defaults to stdio transport (for Claude Code, Claude Desktop, and other
+    MCP clients that launch the server as a subprocess). Pass ``--http PORT``
+    to expose the server over HTTP on ``127.0.0.1``.
+
+    Example:
+        $ codeprobe mcp serve
+        $ codeprobe mcp serve --http 4748
+    """
+    from codeprobe.mcp.server import mcp as mcp_server
+
+    if http is not None:
+        mcp_server.run(transport="http", host="127.0.0.1", port=http)
+    else:
+        mcp_server.run()  # stdio default
+
+
+app.command(mcp_app)
+
+
 if __name__ == "__main__":
     app()
