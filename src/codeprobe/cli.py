@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from cyclopts import App, Parameter
+from loguru import logger
 from rich.console import Console
 
 from codeprobe import __version__
@@ -21,6 +22,7 @@ from codeprobe.config import Settings, get_settings
 from codeprobe.display import display_welcome
 
 if TYPE_CHECKING:
+    from codeprobe.models.output import VerdictResponse
     from codeprobe.sarif import SarifLog
 
 console = Console()
@@ -524,6 +526,151 @@ def bootstrap(
     if failed:
         console.print(f"  [red]{failed} stage(s) failed[/red]")
         raise SystemExit(1)
+
+
+@app.command
+def verdict(
+    path: Annotated[Path, Parameter(help="Path to the repository.")] = Path(),
+    *,
+    base: Annotated[str, Parameter(help="Git base ref (default: main).")] = "main",
+    head: Annotated[str, Parameter(help="Git head ref (default: HEAD).")] = "HEAD",
+    output_format: Annotated[
+        Literal["json", "summary", "markdown"],
+        Parameter(name="--output-format", help="Output format: json, summary, or markdown."),
+    ] = "summary",
+    exit_code: Annotated[
+        bool,
+        Parameter(help="Exit with the tier-mapped exit code (0/1/2/3) instead of 0."),
+    ] = False,
+    snapshot: Annotated[
+        bool,
+        Parameter(help="Persist a risk snapshot to .codeprobe/history/ after computing the verdict."),
+    ] = True,
+) -> None:
+    """Compute a change verdict for the diff between base and head.
+
+    Produces a 5-tier verdict (auto_merge, single_review, dual_review,
+    expert_review, block) driven by the deterministic verdict engine. The
+    command wraps :func:`codeprobe.verdict.compute_verdict` and optionally
+    persists a risk snapshot via :func:`codeprobe.temporal.persist_risk_snapshot`
+    as a post-hook.
+
+    Example:
+        $ codeprobe verdict .
+        $ codeprobe verdict . --base origin/main --output-format json
+        $ codeprobe verdict . --exit-code
+
+    With ``--exit-code``, the process exits with:
+
+      - 0 = auto_merge
+      - 1 = single_review or dual_review
+      - 2 = expert_review
+      - 3 = block
+    """
+    import sys
+
+    from codeprobe.temporal import persist_risk_snapshot
+    from codeprobe.verdict import _TIER_EXIT_CODES, compute_verdict
+
+    repo_path = path.resolve()
+    if not repo_path.is_dir():
+        print(f"Error: Not a directory: {repo_path}", file=sys.stderr)
+        raise SystemExit(1)
+
+    response = compute_verdict(repo_path, base_ref=base, head_ref=head)
+
+    # Post-hook: persist risk snapshot (best-effort — must not block verdict output)
+    if snapshot:
+        try:
+            persist_risk_snapshot(repo_path)
+        except Exception:  # noqa: BLE001 — snapshot failure should not block verdict
+            logger.warning("Failed to persist risk snapshot; continuing with verdict output")
+
+    # Render
+    if output_format == "json":
+        sys.stdout.write(response.model_dump_json(indent=2, by_alias=True, exclude_none=True))
+        sys.stdout.write("\n")
+    elif output_format == "markdown":
+        sys.stdout.write(response.review_comment_markdown or "")
+        sys.stdout.write("\n")
+    else:
+        _render_verdict_summary(response)
+
+    # Exit with tier-mapped code if requested
+    if exit_code:
+        tier = response.verdict.verdict
+        code = _TIER_EXIT_CODES.get(tier, 0)
+        raise SystemExit(code)
+
+
+_VERDICT_TIER_STYLES = {
+    "auto_merge": ("green", "AUTO-MERGE"),
+    "single_review": ("yellow", "SINGLE REVIEW"),
+    "dual_review": ("yellow", "DUAL REVIEW"),
+    "expert_review": ("dark_orange", "EXPERT REVIEW"),
+    "block": ("red", "BLOCK"),
+}
+
+
+def _render_verdict_summary(response: VerdictResponse) -> None:
+    """Render a concise human-readable verdict summary to the console.
+
+    Keeps output under ~40 lines to fit in a typical terminal viewport.
+    """
+    verdict = response.verdict
+    tier = verdict.verdict
+    color, label = _VERDICT_TIER_STYLES.get(tier, ("white", tier.upper()))
+
+    console.print()
+    console.print(f"[bold {color}]Verdict: {label}[/bold {color}]")
+    console.print(
+        f"  Confidence: [bold]{verdict.confidence:.0%}[/bold]  "
+        f"Exit code: [bold]{response.exit_code}[/bold]  "
+        f"Freshness: [bold]{response.index_freshness.freshness}[/bold]",
+    )
+    console.print(
+        f"  Files changed: [cyan]{len(verdict.files_changed)}[/cyan]  "
+        f"Blast radius: [cyan]{verdict.blast_radius}[/cyan]  "
+        f"Communities: [cyan]{len(verdict.affected_communities)}[/cyan]",
+    )
+
+    # Top 5 signals
+    if verdict.signals:
+        console.print()
+        console.print("[bold]Top signals:[/bold]")
+        for sig in verdict.signals[:5]:
+            sev_color = {
+                "info": "dim",
+                "warning": "yellow",
+                "escalation": "dark_orange",
+                "block": "red",
+            }.get(sig.severity, "white")
+            console.print(
+                f"  [{sev_color}]\u2022[/{sev_color}] "
+                f"[bold]{sig.signal_type}[/bold] ({sig.severity}): {sig.description}",
+            )
+
+    # Recommended reviewers
+    if verdict.recommended_reviewers:
+        console.print()
+        console.print("[bold]Recommended reviewers:[/bold]")
+        for rev in verdict.recommended_reviewers[:5]:
+            console.print(f"  - {rev.identity} ([dim]{rev.reason}[/dim])")
+
+    # Brief rationale — final line of reasoning chain
+    if verdict.reasoning_chain:
+        console.print()
+        console.print("[bold]Rationale:[/bold]")
+        console.print(f"  [dim]{verdict.reasoning_chain[-1]}[/dim]")
+
+    # Block reason
+    if response.should_block:
+        console.print()
+        console.print("[bold red]This change is BLOCKED.[/bold red]")
+        if verdict.escalation_reasons:
+            console.print(f"  [red]{verdict.escalation_reasons[0]}[/red]")
+
+    console.print()
 
 
 if __name__ == "__main__":

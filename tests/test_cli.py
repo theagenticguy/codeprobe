@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+import io
+import json
+from typing import TYPE_CHECKING
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from codeprobe.cli import _preflight_check, _print_tool_group, app
+from codeprobe.cli import _preflight_check, _print_tool_group, app, verdict
+from codeprobe.models.output import (
+    ChangeVerdict,
+    IndexFreshness,
+    VerdictResponse,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class TestPreflightCheck:
@@ -181,3 +192,113 @@ class TestAppInstantiation:
         assert "scan" in command_names
         assert "check" in command_names
         assert "ci-init" in command_names
+
+
+def _make_verdict_response(
+    tier: str = "single_review",
+    exit_code: int = 1,
+    *,
+    should_block: bool = False,
+) -> VerdictResponse:
+    """Build a VerdictResponse fixture with the given tier."""
+    change = ChangeVerdict(
+        verdict=tier,  # type: ignore[arg-type]
+        confidence=0.85,
+        files_changed=["src/a.py", "src/b.py"],
+        blast_radius=7,
+        affected_communities=["core"],
+        reasoning_chain=[f"VERDICT: {tier} (confidence=0.85)"],
+    )
+    return VerdictResponse(
+        verdict=change,
+        index_freshness=IndexFreshness(freshness="current"),
+        exit_code=exit_code,
+        should_block=should_block,
+        review_comment_markdown=f"## Codeprobe Verdict: `{tier}`\n",
+        github_labels=[],
+    )
+
+
+class TestVerdictCommand:
+    """Tests for the 'verdict' command."""
+
+    def test_verdict_command_registered(self):
+        """verdict is registered as a cyclopts command."""
+        command_names = {cmd.name[0] if isinstance(cmd.name, tuple) else cmd.name for cmd in app._commands.values()}
+        assert "verdict" in command_names
+
+    def test_verdict_invalid_path(self, tmp_path: Path):
+        """verdict exits with code 1 when path is not a directory."""
+        bad_path = tmp_path / "does-not-exist"
+        with pytest.raises(SystemExit) as exc_info:
+            verdict(bad_path)
+        assert exc_info.value.code == 1
+
+    def test_verdict_exit_code_flag_maps_to_tier(self, tmp_path: Path, capsys):
+        """With --exit-code, a 'block' verdict exits with code 3."""
+        response = _make_verdict_response(tier="block", exit_code=3, should_block=True)
+        with (
+            patch("codeprobe.verdict.compute_verdict", return_value=response),
+            patch("codeprobe.temporal.persist_risk_snapshot"),
+            pytest.raises(SystemExit) as exc_info,
+        ):
+            verdict(tmp_path, exit_code=True, snapshot=False, output_format="summary")
+        assert exc_info.value.code == 3
+
+    def test_verdict_exit_code_disabled_returns_zero(self, tmp_path: Path, capsys):
+        """Without --exit-code, the command does not raise SystemExit even for 'block'."""
+        response = _make_verdict_response(tier="block", exit_code=3, should_block=True)
+        with (
+            patch("codeprobe.verdict.compute_verdict", return_value=response),
+            patch("codeprobe.temporal.persist_risk_snapshot"),
+        ):
+            # Should not raise SystemExit
+            verdict(tmp_path, exit_code=False, snapshot=False, output_format="summary")
+
+    def test_verdict_snapshot_invoked(self, tmp_path: Path, capsys):
+        """persist_risk_snapshot is called when snapshot=True, skipped when False."""
+        response = _make_verdict_response(tier="auto_merge", exit_code=0)
+        with (
+            patch("codeprobe.verdict.compute_verdict", return_value=response),
+            patch("codeprobe.temporal.persist_risk_snapshot") as mock_snap,
+        ):
+            verdict(tmp_path, snapshot=True, output_format="summary")
+            assert mock_snap.call_count == 1
+
+        with (
+            patch("codeprobe.verdict.compute_verdict", return_value=response),
+            patch("codeprobe.temporal.persist_risk_snapshot") as mock_snap_off,
+        ):
+            verdict(tmp_path, snapshot=False, output_format="summary")
+            assert mock_snap_off.call_count == 0
+
+    def test_verdict_snapshot_failure_is_swallowed(self, tmp_path: Path, capsys):
+        """A failing snapshot does not prevent verdict output."""
+        response = _make_verdict_response(tier="auto_merge", exit_code=0)
+        mock_snap = MagicMock(side_effect=RuntimeError("snapshot boom"))
+        with (
+            patch("codeprobe.verdict.compute_verdict", return_value=response),
+            patch("codeprobe.temporal.persist_risk_snapshot", mock_snap),
+        ):
+            # Should not raise
+            verdict(tmp_path, snapshot=True, output_format="summary")
+        assert mock_snap.call_count == 1
+
+    def test_verdict_json_output_valid(self, tmp_path: Path, capsys):
+        """JSON output parses and has the expected top-level keys."""
+        response = _make_verdict_response(tier="single_review", exit_code=1)
+        buf = io.StringIO()
+        with (
+            patch("codeprobe.verdict.compute_verdict", return_value=response),
+            patch("codeprobe.temporal.persist_risk_snapshot"),
+            patch("sys.stdout", buf),
+        ):
+            verdict(tmp_path, snapshot=False, output_format="json")
+
+        payload = json.loads(buf.getvalue())
+        assert "verdict" in payload
+        assert "exit_code" in payload
+        assert "index_freshness" in payload
+        assert payload["exit_code"] == 1
+        # Nested ChangeVerdict tier
+        assert payload["verdict"]["verdict"] == "single_review"
