@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "codeprobe"
-version = "3.1.1"
+version = "3.2.0"
 description = "A CLI tool for code context analysis"
 readme = "README.md"
 license = { text = "Apache-2.0" }

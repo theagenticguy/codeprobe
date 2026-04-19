@@ -1,3 +1,39 @@
+## v3.2.0 (2026-04-18)
+
+### Feat
+
+- **mcp**: add codeprobe mcp serve command (FastMCP 3.2.4)
+- **scanners**: add docker-compose scanner via Checkov
+- **scanners**: add OpenAPI/Swagger scanner via Spectral
+- **cli**: add codeprobe verdict command
+- **sarif**: add codeprobe properties extension on Result and Run
+- **gitnexus**: uptake v1.6.2 with Docker sidecar and auto-reindex hook
+- **git**: add 12 deterministic temporal signals
+- **cli**: switch --scanners to cyclopts-native list[str] repeated flag
+- **mise**: add plugin:version-check and bootstrap:verify tasks
+- skill clean up enhancement
+- skill clean up enhancement
+- plugin marketplace
+- add codeprobe Claude Code plugin with /probe, /configure, /interpret skills
+- add 10 new scanner modules (biome, tsc, checkov, tflint, hadolint, trivy, grype, pip_audit, npm_audit, clamav)
+- add config-driven project detection, scanner catalog, detect/init CLI
+- remove strands agents, add SARIF scanner pipeline, rename to codeprobe
+
+### Fix
+
+- **docs**: add content.config.ts so the Starlight site builds
+- sync document skill template with working bonk version
+- resolve ty type error in detect.py max() call
+
+### Refactor
+
+- address validation-pass code review findings
+- **tools**: delete orphaned shell_tool.py and its test
+
+### Perf
+
+- **git**: fix O(N) subprocess fanout in co-change computation
+
 ## v3.1.1 (2026-04-06)
 
 ### Fix
