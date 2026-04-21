@@ -19,9 +19,12 @@ from __future__ import annotations
 
 import datetime
 import math
+import os
 import re
 import subprocess
+import time
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -1311,8 +1314,49 @@ def _per_file_signals(
             if not rec.is_merge:
                 non_merge_history[path].append(rec)
 
+    # Signal 9 (rename_history) is the slowest per-file computation: it spawns a
+    # ``git log --follow`` subprocess per file. On repos with many files this
+    # dominates wall time when done serially (one call in a sorted loop). We:
+    #   1) short-circuit files with ``total_commits == 1`` — a rename requires
+    #      at least two commits, so ``--follow`` cannot yield any entries.
+    #   2) run the remaining calls through a ThreadPoolExecutor (I/O-bound git
+    #      subprocesses; ``_run_git`` holds no shared mutable state).
+    #   3) emit a progress log line every 25 completions or 30 s so the step
+    #      is visible in long runs.
+    # Output ordering is preserved: the main assembly loop below still iterates
+    # ``sorted(total_commits.keys())`` and looks results up by path.
+    sorted_paths = sorted(total_commits.keys())
+    rename_paths = [p for p in sorted_paths if total_commits[p] > 1]
+    rename_by_path: dict[str, list[dict[str, Any]]] = {}
+    if rename_paths:
+        max_workers = min(32, ((os.cpu_count() or 1) * 4))
+        logger.info(
+            f"Rename history: querying {len(rename_paths)} of {len(sorted_paths)} files "
+            f"(skipped {len(sorted_paths) - len(rename_paths)} with total_commits==1, "
+            f"workers={max_workers})",
+        )
+        start = time.monotonic()
+        last_log = start
+        done = 0
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(_rename_history, repo, p): p for p in rename_paths}
+            for fut in as_completed(futures):
+                path = futures[fut]
+                rename_by_path[path] = fut.result()
+                done += 1
+                now_mono = time.monotonic()
+                if done % 25 == 0 or (now_mono - last_log) >= 30.0:
+                    rate = done / max(now_mono - start, 1e-6)
+                    logger.info(
+                        f"Rename history: {done}/{len(rename_paths)} files scanned ({rate:.1f} files/s)",
+                    )
+                    last_log = now_mono
+        logger.info(
+            f"Rename history: complete in {time.monotonic() - start:.2f}s ({len(rename_paths)} files)",
+        )
+
     results: list[dict[str, Any]] = []
-    for path in sorted(total_commits.keys()):
+    for path in sorted_paths:
         # Signal 2: fix-follow-feat within 48h, using non-merge history only.
         hist = non_merge_history[path]
         fix_events = [r for r in hist if r.cc_type == "fix"]
@@ -1371,8 +1415,9 @@ def _per_file_signals(
         if path in last_fix_ts:
             last_fix_age = max(0, int((now - last_fix_ts[path]) / _SECONDS_PER_DAY))
 
-        # Signal 9: rename history (per-file subprocess).
-        rename_hist = _rename_history(repo, path)
+        # Signal 9: rename history. Populated in parallel above; single-commit
+        # files get an empty list since a rename requires ≥2 commits.
+        rename_hist = rename_by_path.get(path, [])
 
         results.append(
             {
