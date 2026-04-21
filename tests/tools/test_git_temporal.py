@@ -415,3 +415,88 @@ def test_paired_candidates_python() -> None:
     candidates = _paired_candidates("src/pkg/foo.py")
     assert "tests/test_foo.py" in candidates
     assert _paired_candidates("tests/test_foo.py") == []
+
+
+def test_rename_history_empty_for_single_commit_files(
+    git_repo_factory: Callable[[list[dict[str, Any]]], Path],
+) -> None:
+    """Files with exactly one commit get rename_history=[] without spawning git log --follow.
+
+    Regression test for the parallel + short-circuit optimization: single-commit
+    files cannot participate in a rename (a rename requires ≥2 commits), so the
+    per-file git subprocess is skipped.
+    """
+    repo = git_repo_factory(
+        [
+            {
+                "files": {f"m{i}.py": f"v{i}\n" for i in range(8)},
+                "message": "chore: bulk create",
+            },
+        ],
+    )
+    payload = _run_payload(repo)
+    # Every file should be present with rename_history == [].
+    assert len(payload["files"]) == 8
+    for entry in payload["files"]:
+        assert entry["total_commits"] == 1
+        assert entry["rename_history"] == []
+
+
+def test_per_file_signals_deterministic_ordering(
+    git_repo_factory: Callable[[list[dict[str, Any]]], Path],
+) -> None:
+    """Parallel rename_history does not reorder output.
+
+    Output order must remain ``sorted(total_commits.keys())`` regardless of
+    ThreadPoolExecutor completion order.
+    """
+    repo = git_repo_factory(
+        [
+            {
+                "files": {
+                    "z.py": "1\n",
+                    "a.py": "1\n",
+                    "m.py": "1\n",
+                    "b.py": "1\n",
+                },
+                "message": "chore: initial",
+            },
+            {"files": {"z.py": "2\n"}, "message": "chore: touch z"},
+            {"files": {"a.py": "2\n"}, "message": "chore: touch a"},
+            {"files": {"m.py": "2\n"}, "message": "chore: touch m"},
+            {"files": {"b.py": "2\n"}, "message": "chore: touch b"},
+        ],
+    )
+    first = _run_payload(repo)
+    second = _run_payload(repo)
+    paths_first = [e["path"] for e in first["files"]]
+    paths_second = [e["path"] for e in second["files"]]
+    # Lexicographic ordering.
+    assert paths_first == sorted(paths_first)
+    # Repeated runs return identical output (determinism gate for snapshot users).
+    assert paths_first == paths_second
+    assert first["files"] == second["files"]
+
+
+def test_rename_history_matches_serial_reference(
+    git_repo_factory: Callable[[list[dict[str, Any]]], Path],
+) -> None:
+    """Parallel rename_history output matches the serial reference (_rename_history)."""
+    from codeprobe.tools.git import _rename_history
+
+    repo = git_repo_factory(
+        [
+            {"files": {"old_name.py": "original content\n" * 20}, "message": "create"},
+            {"rename": ("old_name.py", "new_name.py"), "message": "rename"},
+            {"files": {"new_name.py": "modified content\n" * 20}, "message": "modify"},
+            # Extra unrelated files with multiple commits to exercise the pool.
+            {"files": {"other.py": "v1\n"}, "message": "create other"},
+            {"files": {"other.py": "v2\n"}, "message": "touch other"},
+        ],
+    )
+    payload = _run_payload(repo)
+    entry = _file_entry(payload, "new_name.py")
+    expected = _rename_history(repo, "new_name.py")
+    # Compare via canonical JSON so dict key order doesn't mask parity.
+    assert json.dumps(entry["rename_history"], sort_keys=True) == json.dumps(expected, sort_keys=True)
+    assert len(entry["rename_history"]) >= 1
