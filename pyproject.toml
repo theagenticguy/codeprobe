@@ -19,7 +19,7 @@ dependencies = [
     "pydantic-settings>=2.13.1",
     "rank-bm25>=0.2.2",
     "rich>=15.0.0",
-    "ty>=0.0.31",
+    "ty>=0.0.37",
 ]
 
 [project.scripts]
